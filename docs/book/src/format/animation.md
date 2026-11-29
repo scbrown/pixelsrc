@@ -336,7 +336,7 @@ Animate attached elements like hair, capes, or tails that follow the parent anim
       anchor: [8, 8],
       chain: ["cape_top", "cape_mid", "cape_bottom"],
       delay: 2,
-      follow: "velocity",
+      follow: "position",
       z_index: -1,
     },
   ],
@@ -352,18 +352,38 @@ Animate attached elements like hair, capes, or tails that follow the parent anim
 | `attachments[].anchor` | Yes | - | Attachment point `[x, y]` on parent sprite |
 | `attachments[].chain` | Yes | - | Array of sprite names forming the chain |
 | `attachments[].delay` | No | 1 | Frame delay between chain segments |
-| `attachments[].follow` | No | `"position"` | `"position"`, `"velocity"`, or `"rotation"` |
-| `attachments[].damping` | No | 0.8 | Oscillation damping (0.0-1.0) |
-| `attachments[].stiffness` | No | 0.5 | Spring stiffness (0.0-1.0) |
+| `attachments[].follow` | No | `"position"` | Position following; other modes produce a diagnostic |
+| `attachments[].damping` | No | - | Reserved physics setting; explicitly rejected by rendering |
+| `attachments[].stiffness` | No | - | Reserved physics setting; explicitly rejected by rendering |
 | `attachments[].z_index` | No | 0 | Render order (negative = behind parent) |
+
+Attachment sprites are drawn at `anchor` within the parent canvas, in chain
+order. Their sprite coordinates supply each segment's local shape; the renderer
+does not add automatic segment spacing. Position following uses changes in the
+parent's visible bounding-box center relative to its first frame. Transparent
+parent frames retain the last observed position. Segment zero follows the current
+sample; segment `n` follows `n * delay` frames earlier, clamped to frame zero.
+
+For explicit placement, set `keyframes` to frame-index keys with offset values:
+`keyframes: {"0": {offset: [0, 0]}, "4": {offset: [8, 0]}}`. Offsets interpolate
+linearly, replace inferred parent movement, and use the same per-segment delay.
+A missing initial offset defaults to zero; the last offset holds.
+
+Negative `z_index` draws behind the parent; zero and positive values draw in
+front. Ties preserve declaration order. Content outside the parent canvas clips,
+and output `--scale` scales attachment sprites, anchors and offsets together.
+This applies to frame arrays and sampled CSS keyframe animations, for both GIF
+and spritesheet output. Velocity/rotation following and spring physics are
+retained in the parsed model for compatibility but are explicitly diagnosed;
+they never silently degrade to position following.
 
 ### Follow Modes
 
 | Mode | Behavior |
 |------|----------|
 | `position` | Chain follows parent position directly |
-| `velocity` | Chain responds to movement velocity |
-| `rotation` | Chain responds to rotation changes |
+| `velocity` | Not rendered; validation and rendering diagnose this setting |
+| `rotation` | Not rendered; validation and rendering diagnose this setting |
 
 ## Duration vs FPS
 

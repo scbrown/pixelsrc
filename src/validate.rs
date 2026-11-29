@@ -517,6 +517,13 @@ impl Validator {
             }
             TtpObject::Animation(animation) => {
                 self.validate_animation(line_number, &animation.name);
+                if let Err(error) = crate::attachments::validate(animation.attachments()) {
+                    self.issues.push(ValidationIssue::warning(
+                        line_number,
+                        IssueType::RangeValidation,
+                        format!("animation '{}': {error}", animation.name),
+                    ));
+                }
                 if animation.keyframes.is_some() {
                     if let Err(error) = crate::keyframes::Timeline::new(&animation) {
                         self.issues.push(ValidationIssue::warning(

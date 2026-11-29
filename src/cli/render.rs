@@ -1186,6 +1186,10 @@ fn run_animation_render(
         }
     };
 
+    if let Err(error) = crate::attachments::validate(animation.attachments()) {
+        eprintln!("Error: animation '{}': {error}", animation.name);
+        return ExitCode::from(EXIT_ERROR);
+    }
     let per_frame_durations = match animation.frame_durations_ms() {
         Ok(durations) => durations,
         Err(error) => {
@@ -1228,7 +1232,7 @@ fn run_animation_render(
 
     // Check if this is a palette-cycle animation
     // Palette cycling is used when animation has palette_cycle defined
-    let (frame_images, frame_duration) = if animation.keyframes.is_some() {
+    let (mut frame_images, frame_duration) = if animation.keyframes.is_some() {
         let sampled = crate::keyframes::Timeline::new(animation).and_then(|timeline| {
             timeline.render(fps.unwrap_or(10), |name| {
                 if !sprite_registry.contains(name) {
@@ -1456,6 +1460,34 @@ fn run_animation_render(
 
     if frame_images.is_empty() {
         eprintln!("Error: No valid frames to render in animation '{}'", animation.name);
+        return ExitCode::from(EXIT_ERROR);
+    }
+
+    if let Err(error) =
+        crate::attachments::apply(&mut frame_images, animation.attachments(), scale, |name| {
+            if !sprite_registry.contains(name) {
+                return Err(format!("sprite '{name}' not found"));
+            }
+            let resolved = sprite_registry
+                .resolve(name, palette_registry, strict)
+                .map_err(|error| error.to_string())?;
+            for warning in &resolved.warnings {
+                all_warnings.push(format!("attachment sprite '{name}': {}", warning.message));
+            }
+            let (image, warnings) = render_resolved(&resolved);
+            for warning in warnings {
+                all_warnings.push(format!("attachment sprite '{name}': {}", warning.message));
+            }
+            Ok(scale_image(image, scale))
+        })
+    {
+        eprintln!("Error: animation '{}': {error}", animation.name);
+        return ExitCode::from(EXIT_ERROR);
+    }
+    if strict && !all_warnings.is_empty() {
+        for warning in all_warnings.iter() {
+            eprintln!("Error: {warning}");
+        }
         return ExitCode::from(EXIT_ERROR);
     }
 
