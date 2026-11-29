@@ -514,6 +514,15 @@ impl Validator {
             }
             TtpObject::Animation(animation) => {
                 self.validate_animation(line_number, &animation.name);
+                if animation.keyframes.is_some() {
+                    if let Err(error) = crate::keyframes::Timeline::new(&animation) {
+                        self.issues.push(ValidationIssue::warning(
+                            line_number,
+                            IssueType::RangeValidation,
+                            format!("animation '{}': {error}", animation.name),
+                        ));
+                    }
+                }
             }
             TtpObject::Composition(composition) => {
                 self.validate_composition(line_number, &composition.name);

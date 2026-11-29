@@ -172,7 +172,7 @@ pub enum Commands {
         #[arg(long)]
         origin: Option<String>,
 
-        /// Frames per second for a baked particle GIF (default: 10)
+        /// Frames per second for keyframe animations or baked particle GIFs (default: 10)
         #[arg(long)]
         fps: Option<u32>,
     },

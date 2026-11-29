@@ -1,0 +1,4 @@
+{type:"palette",name:"p",colors:{a:"#ff0000",b:"#0000ff"}}
+{type:"sprite",name:"red",size:[8,8],palette:"p",regions:{a:{rect:[1,1,1,1]}}}
+{type:"sprite",name:"blue",size:[8,8],palette:"p",regions:{b:{rect:[1,1,1,1]}}}
+{type:"animation",name:"move",duration:"1s",keyframes:{"from":{sprite:"red",offset:[0,0],opacity:1},"50%":{sprite:"blue",offset:[2,0],opacity:0.5},"to":{sprite:"red",offset:[4,0],opacity:0}}}

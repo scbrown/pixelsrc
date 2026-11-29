@@ -316,6 +316,7 @@ pub fn run_render(
             scale,
             gif_output,
             animation_filter,
+            fps,
         );
     }
 
@@ -1159,6 +1160,7 @@ fn run_animation_render(
     scale: u8,
     gif_output: bool,
     animation_filter: Option<&str>,
+    fps: Option<u32>,
 ) -> ExitCode {
     // Find the animation to render
     let animation = if let Some(name) = animation_filter {
@@ -1215,7 +1217,7 @@ fn run_animation_render(
         all_warnings.push(warning_msg);
     }
 
-    if animation.frames.is_empty() {
+    if animation.frames.is_empty() && animation.keyframes.is_none() {
         let warning_msg = format!("Animation '{}' has no frames", animation.name);
         if strict {
             eprintln!("Error: {}", warning_msg);
@@ -1226,9 +1228,39 @@ fn run_animation_render(
 
     // Check if this is a palette-cycle animation
     // Palette cycling is used when animation has palette_cycle defined
-    let (frame_images, frame_duration) = if animation.has_palette_cycle()
-        && animation.frames.len() == 1
-    {
+    let (frame_images, frame_duration) = if animation.keyframes.is_some() {
+        let sampled = crate::keyframes::Timeline::new(animation).and_then(|timeline| {
+            timeline.render(fps.unwrap_or(10), |name| {
+                if !sprite_registry.contains(name) {
+                    return Err(format!("keyframe sprite '{name}' not found"));
+                }
+                let resolved = sprite_registry
+                    .resolve(name, palette_registry, strict)
+                    .map_err(|e| format!("keyframe sprite '{name}': {e}"))?;
+                for warning in &resolved.warnings {
+                    all_warnings.push(format!("sprite '{name}': {}", warning.message));
+                }
+                let (image, warnings) = render_resolved(&resolved);
+                if strict && !warnings.is_empty() {
+                    return Err(format!("keyframe sprite '{name}': {}", warnings[0].message));
+                }
+                for warning in warnings {
+                    all_warnings.push(format!("sprite '{name}': {}", warning.message));
+                }
+                Ok(image)
+            })
+        });
+        match sampled {
+            Ok((images, durations)) => {
+                rendered_durations = durations;
+                (images.into_iter().map(|image| scale_image(image, scale)).collect(), 0)
+            }
+            Err(error) => {
+                eprintln!("Error: animation '{}': {error}", animation.name);
+                return ExitCode::from(EXIT_ERROR);
+            }
+        }
+    } else if animation.has_palette_cycle() && animation.frames.len() == 1 {
         // Palette cycle mode: generate frames by rotating colors
         let frame_name = &animation.frames[0];
         let sprite = match sprites.get(frame_name) {
@@ -1442,7 +1474,7 @@ fn run_animation_render(
 
     // Output as GIF or spritesheet
     if gif_output {
-        let result = if per_frame_durations.is_some() {
+        let result = if !rendered_durations.is_empty() {
             render_gif_with_durations(
                 &frame_images,
                 &rendered_durations,
