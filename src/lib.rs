@@ -38,6 +38,7 @@ pub mod analyze;
 pub mod animation;
 pub mod antialias;
 pub mod atlas;
+mod attachments;
 pub mod build;
 pub mod cli;
 pub mod color;

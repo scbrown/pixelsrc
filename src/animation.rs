@@ -84,6 +84,9 @@ pub fn validate_animation(anim: &Animation, sprites: &[Sprite]) -> Vec<Warning> 
         warnings.push(Warning::new(format!("Animation '{}': {}", anim.name, error)));
     }
 
+    if let Err(error) = crate::attachments::validate(anim.attachments()) {
+        warnings.push(Warning::new(format!("Animation '{}': {error}", anim.name)));
+    }
     if anim.keyframes.is_some() {
         match crate::keyframes::Timeline::new(anim) {
             Ok(timeline) => {
