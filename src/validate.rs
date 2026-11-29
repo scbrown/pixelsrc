@@ -88,6 +88,8 @@ pub enum IssueType {
     ShadowedImport,
     /// The same region key appears twice in one sprite (earlier one is lost)
     DuplicateRegionKey,
+    /// A region path cannot be parsed by the supported path grammar
+    InvalidPath,
     /// A region resolves to zero pixels
     EmptyRegion,
     /// A region has pixels outside the sprite canvas (silently clipped at render)
@@ -125,6 +127,7 @@ impl std::fmt::Display for IssueType {
             IssueType::UnusedImport => write!(f, "unused_import"),
             IssueType::ShadowedImport => write!(f, "shadowed_import"),
             IssueType::DuplicateRegionKey => write!(f, "duplicate_region_key"),
+            IssueType::InvalidPath => write!(f, "invalid_path"),
             IssueType::EmptyRegion => write!(f, "empty_region"),
             IssueType::OutOfCanvas => write!(f, "out_of_canvas"),
             IssueType::IgnoredModifier => write!(f, "ignored_modifier"),
@@ -976,6 +979,38 @@ impl Validator {
                         )
                         .with_context(format!("sprite \"{}\"", name)),
                     );
+                }
+            }
+        }
+
+        // Path syntax is invalid even when canvas dimensions are omitted.
+        if let Some(regions) = &sprite.regions {
+            let mut names: Vec<_> = regions.keys().collect();
+            names.sort();
+            for token in names {
+                let mut stack = vec![&regions[token]];
+                while let Some(region) = stack.pop() {
+                    if let Some(path) = &region.path {
+                        if let Err(error) = crate::path::parse_path(path) {
+                            self.issues.push(
+                                ValidationIssue::error(
+                                    line_number,
+                                    IssueType::InvalidPath,
+                                    format!(
+                                        "Region {} has invalid path: {}. Supported commands: M/m, L/l, H/h, V/v, Z/z",
+                                        token, error,
+                                    ),
+                                )
+                                .with_context(format!("sprite \"{}\"", name)),
+                            );
+                        }
+                    }
+                    stack.extend(region.base.as_deref());
+                    for nested in
+                        [&region.union, &region.subtract, &region.intersect].into_iter().flatten()
+                    {
+                        stack.extend(nested.iter());
+                    }
                 }
             }
         }
