@@ -163,3 +163,35 @@ fn library_animation_validation_accepts_keyframes_and_checks_references() {
         .iter()
         .any(|warning| warning.message.contains("finite")));
 }
+
+#[test]
+fn positive_scale_endpoint_renders_interpolated_pixels() {
+    let text = animation("from:{sprite:'red'},to:{transform:'scale(2)'}", "");
+    let (result, dir) = run(&text, &["--spritesheet", "--fps", "4"]);
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    let sheet = image::open(dir.path().join("out.png")).unwrap().to_rgba8();
+    assert_eq!(sheet.get_pixel(1, 1).0, [255, 0, 0, 255]);
+    assert_eq!(sheet.get_pixel(16, 0).0, [255, 0, 0, 255]);
+}
+#[test]
+fn endpoint_only_nonpositive_and_oversize_scales_have_diagnostics() {
+    for transform in ["scale(0)", "scale(0,1)", "scale(-1)", "scaleX(0)", "scaleY(-1)", "scale(65)"]
+    {
+        let text = animation(&format!("from:{{sprite:'red'}},to:{{transform:'{transform}'}}"), "");
+        let (result, dir) = run(&text, &["--gif"]);
+        assert!(!result.status.success(), "accepted endpoint {transform}");
+        let messages = String::from_utf8_lossy(&result.stderr);
+        assert!(messages.contains("scale"), "{messages}");
+        let result = Command::new(env!("CARGO_BIN_EXE_pxl"))
+            .arg("validate")
+            .arg(dir.path().join("keyframes.pxl"))
+            .output()
+            .unwrap();
+        let messages = format!(
+            "{}{}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(messages.contains("scale"), "{transform}: {messages}");
+    }
+}

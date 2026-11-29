@@ -255,7 +255,10 @@ origin. Translation and offset move within that canvas, and content outside it
 is clipped. `--scale` scales the completed frames, including their motion.
 Transform strings use the existing transform parser's component order;
 rotation angles interpolate numerically (including full turns), while flips
-change discretely. Zero scale renders an empty frame.
+change discretely. Declared keyframe scale factors must be finite, strictly
+positive, and at most 64 on each axis, including `scaleX()` and `scaleY()`.
+Zero or negative endpoints are rejected by validation and rendering; use
+`flip(x)` or `flip(y)` for mirroring.
 
 Invalid positions, duplicate percentage aliases, opacity outside 0–1, and
 unsupported transforms are diagnosed by both `validate` and `render`.
