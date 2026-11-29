@@ -1,132 +1,45 @@
 # Pixelsrc Quick Reference
 
-Text-based format for pixel art. Define sprites with structured regions, render to PNG with `pxl render`.
-
-## Object Types
-
-**Palette** - Define colors:
-```json5
-{
-  type: "palette",
-  name: "coin",
-  colors: {
-    _: "transparent",
-    gold: "#FFD700",
-    shine: "#FFE766",
-    shadow: "#B8960B",
-  },
-}
-```
-
-**Sprite** - Structured regions:
-```json5
-{
-  type: "sprite",
-  name: "coin",
-  size: [8, 8],
-  palette: "coin",
-  regions: {
-    gold: { rect: [1, 1, 6, 6], z: 0 },
-    shine: { points: [[2, 1], [1, 2]], z: 1 },
-    shadow: { points: [[5, 5], [6, 4]], z: 1 },
-  },
-}
-```
-
-**Animation** - CSS Keyframes:
-```json5
-{
-  type: "animation",
-  name: "bounce",
-  keyframes: {
-    "0%": { sprite: "coin" },
-    "50%": { sprite: "coin", transform: "translate(0, -4)" },
-  },
-  duration: "400ms",
-  loop: true,
-}
-```
-
-## Shape Primitives
-
-- `rect: [x, y, w, h]` - Filled rectangle
-- `stroke: [x, y, w, h]` - Rectangle outline (1px)
-- `points: [[x, y], ...]` - Individual pixels
-- `line: [[x1, y1], [x2, y2], ...]` - Connected line
-- `ellipse: [cx, cy, rx, ry]` - Filled ellipse
-- `circle: [cx, cy, r]` - Filled circle
-- `polygon: [[x, y], ...]` - Filled polygon
-
-## Compound Shapes
+Write JSON5 `.pxl` objects with named regions and pixel coordinates. Validate,
+render and inspect the image. The example is a complete standalone file.
 
 ```json5
-regions: {
-  body: {
-    union: [
-      { rect: [2, 0, 4, 1] },
-      { rect: [1, 1, 6, 3] },
-    ],
-    z: 0,
-  },
-}
+{type:'sprite',name:'coin',size:[8,8],palette:{gold:'#FFD700',shine:'#FFFACD'},regions:{gold:{rect:[1,1,6,6],round:1},shine:{points:[[2,2]]}}}
+{type:'composition',name:'scene',size:[16,16],layers:[{sprite:'coin',x:4,y:4}]}
+{type:'animation',name:'bounce',duration:'400ms',keyframes:{from:{sprite:'coin'},to:{offset:[0,2]}}}
 ```
 
-Operations: `union`, `subtract`, `intersect`
+## Shapes and Modifiers
 
-## Example (8x8 coin)
+Use `rect`, `stroke`, `points`, `line`, `circle`, `ellipse`, `polygon` or `path`.
+Paths support only `M/m L/l H/h V/v Z/z`; invalid paths report their parser cause.
+Compound regions use `union`, or `base` with `subtract`/`intersect`.
+`fill: 'inside(outline)'` fills a named boundary. `auto-outline` surrounds a
+source region; `auto-shadow` offsets it. `round` rounds corners and `thickness`
+widens strokes/lines. `repeat: [2,2]` plus `spacing: [1,1]` tiles shapes.
+`translate: [dx,dy]` shifts pixels. Region `transform` uses exact integer
+translations/scales and quarter-turn rotations. Higher `z` draws on top.
 
-```json5
-// coin.pxl
-{
-  type: "palette",
-  name: "coin",
-  colors: {
-    _: "transparent",
-    gold: "#FFD700",
-    shine: "#FFE766",
-    shadow: "#B8960B",
-  },
-}
+## Animation and Scenes
 
-{
-  type: "sprite",
-  name: "coin",
-  size: [8, 8],
-  palette: "coin",
-  regions: {
-    gold: {
-      union: [
-        { rect: [2, 0, 4, 1] },
-        { rect: [1, 1, 6, 6] },
-        { rect: [2, 7, 4, 1] },
-      ],
-      z: 0,
-    },
-    shine: { points: [[2, 1], [3, 1], [1, 2], [1, 3]], z: 1 },
-    shadow: { points: [[6, 4], [6, 5], [5, 5]], z: 1 },
-  },
-}
-```
+Frame arrays use `frames: ['coin','coin']`, `duration: 100` and optional
+`frame_durations: [100,'200ms']`. CSS keyframes interpolate offset, opacity and
+supported transforms over total duration. Scale factors must satisfy `0 < s <= 64`.
+Position-following attachment chains support anchors, frame delays and explicit
+offsets; velocity/rotation following and spring settings are errors.
 
-## Rules
-
-1. **Palette before sprite** - Define colors first
-2. **Semantic tokens** - `skin`, `hair`, not `a`, `b`
-3. **Use `_` for transparency**
-4. **Z-order matters** - Higher z draws on top
-5. **Shapes, not pixels** - Use rect, ellipse, polygon when possible
+Positioned composition layers use `{sprite:'coin',x:4,y:4}` with signed pixel
+offsets; no `sprites` map is needed. Grid layers instead use `sprites`, `map`
+and `cell_size`. Layers draw in order; off-canvas content is clipped.
 
 ## Commands
 
-```bash
-pxl render file.pxl             # Render to PNG
-pxl render file.pxl --scale 4   # 4x upscale
-pxl render file.pxl --gif       # Animated GIF
-pxl validate file.pxl           # Check for errors
-pxl show file.pxl --sprite x    # Terminal display
-pxl import image.png -o out.pxl # Import PNG
-pxl fmt file.pxl                # Format file
-pxl mask file.pxl --list --json # List sprites/animations
-pxl mask file.pxl --sprite x --query "{tok}" --json  # Find token coords
-pxl mask file.pxl --sprite x --count --json           # Token frequencies
-```
+`pxl validate file.pxl` checks errors; add `--strict` to fail on warnings too.
+`pxl render file.pxl --sprite coin -o coin.png` renders a sprite.
+Use `--composition scene` for a scene, or `--animation bounce --gif` for GIF.
+`--spritesheet --fps 8` samples an animation into a sheet.
+`pxl build` reads source/output settings from `pxl.toml`; `--watch` rebuilds.
+`pxl prime` gives the full guide, including a project configuration example.
+
+Use semantic tokens (`skin`, `outline`), define references before consumers,
+keep generators' parameters outside the format, and inspect every rendered PNG.
