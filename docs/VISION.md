@@ -8,7 +8,7 @@ Create a GenAI-native pixel art format that prioritizes readability, expressabil
 
 1. **Expressability over brevity** - Multi-char tokens (`{skin}`, `{hair}`) over cryptic single chars. Code should read like prose.
 
-2. **Implicit over explicit** - Grid position defines location; no coordinate systems. This sidesteps GenAI's weakness with spatial reasoning.
+2. **Implicit over explicit** - Named regions and positioned layers describe location; a grid is an option, not a requirement. This sidesteps GenAI's weakness with spatial reasoning.
 
 3. **Don't reinvent the wheel** - Use proven libraries (`image` crate for rendering, `serde` for parsing). Pixelsrc is a thin semantic layer, not a rendering engine.
 
@@ -16,7 +16,7 @@ Create a GenAI-native pixel art format that prioritizes readability, expressabil
 
 5. **GenAI-first** - Every design choice should make LLM generation more reliable. If a human finds it readable, an LLM can generate it.
 
-6. **Streaming-native** - JSONL format enables real-time parsing as GenAI generates. Each line is self-contained and immediately usable.
+6. **Composable sources** - JSON5 `.pxl` files hold named regions and layers that can be validated and rendered independently; `pxl build` assembles them from `pxl.toml`. (Early versions used JSONL and `.pxs`; that design is history.)
 
 7. **Lenient by default** - Fill gaps, warn, continue. When GenAI makes small mistakes, keep going. Strict mode available for CI/validation.
 
@@ -54,12 +54,12 @@ Pixelsrc fills the gap: a **source format** (not export), **semantic** (not hex)
 
 ## Quality Target
 
-**REXPaint-level output**. REXPaint is the gold standard for roguelike/ASCII art tooling. A compiled `.pxs` file should produce output indistinguishable from what a skilled REXPaint artist would create.
+**REXPaint-level output**. REXPaint is the gold standard for roguelike/ASCII art tooling. A compiled `.pxl` file should produce output indistinguishable from what a skilled REXPaint artist would create.
 
 ## Success Criteria
 
 Pixelsrc succeeds when:
-- An LLM can generate valid `.pxs` files on the first attempt, consistently
-- A human can read a `.pxs` file and understand the sprite without rendering it
+- An LLM can generate valid `.pxl` files on the first attempt, consistently
+- A human can read a `.pxl` file and understand the sprite without rendering it
 - Git diffs of sprite changes are meaningful and reviewable
 - The toolchain stays simple and composable

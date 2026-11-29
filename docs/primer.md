@@ -160,8 +160,25 @@ earlier ones.
 - A sprite larger than a cell is fine: it is anchored at the cell's top-left and drawn at full size. A full-canvas
   background goes in the top-left cell of its own layer.
 - Layers also take `blend` (`multiply`, `screen`, `add`, ...) and `opacity`.
-- There is no `{ sprite, x, y }` or `position` form. It fails with `missing field sprites`.
+- A directly positioned layer (`{ sprite: "hero", x: 8, y: 8 }`) is also supported for free placement; see [Composition With Positions](#composition-with-positions). The `sprites` map is still required for grid (`map`) layers.
 - Render one with `pxl render scene.pxl -c scene -o scene.png`.
+
+### Other Shipped Shapes and Effects
+
+These features are already in the compiler but are not used in the examples above:
+
+- `path`: `regions: { trim: { path: "M 1,1 L 6,1 L 6,6" } }` (SVG-lite M/L/H/V/Z).
+- `union`: `hair: { union: [{ rect: [2,0,12,2] }, { rect: [0,2,16,2] }] }`.
+- `base` / `subtract`: `face: { base: { rect: [2,4,12,8] }, subtract: [{ points: [[5,6]] }] }`.
+- `intersect`: `visor: { intersect: [{ rect: [2,4,12,4] }, { fill: "inside(helmet)" }] }`.
+- Region `transform` / `translate`: `sword: { line: [[0,0],[0,8]], transform: "rotate(45deg) translate(12,4)" }`.
+- `repeat` / `spacing`: `bricks: { rect: [0,0,4,2], repeat: [8,16], spacing: [1,1] }`.
+- `round` / `thickness`: `outline: { stroke: [1,1,6,6], round: 2, thickness: 1 }`.
+- `auto-outline` / `auto-shadow`: `outline: { "auto-outline": "body", thickness: 1 }` and `shadow: { "auto-shadow": "body", offset: [1,1] }`.
+- Animation `keyframes`: `type: "animation", keyframes: { "0%": { sprite: "coin" }, "50%": { sprite: "coin", transform: "translate(0,-4)" } }, duration: "400ms", loop: true`.
+- `pxl build` / `pxl.toml`: put a `pxl.toml` at the project root, then run `pxl build --out dist/` to build the sources it lists.
+
+See `docs/spec/format.md` and `docs/spec/pxl-toml.md` for the full syntax.
 
 ### Recolouring a Sprite
 
