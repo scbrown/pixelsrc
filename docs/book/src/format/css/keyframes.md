@@ -229,3 +229,36 @@ Values between keyframes are interpolated based on the timing function:
 3. **Use `from`/`to` for simple animations**: More readable than `0%`/`100%`
 4. **Add intermediate keyframes for complex motion**: Control the path, not just start/end
 5. **Match loop points**: For looping animations, ensure `100%` matches `0%`
+
+## Rendering keyframes
+
+```sh
+pxl render animation.pxl --gif --animation fade_walk --fps 20 -o fade.gif
+pxl render animation.pxl --spritesheet --animation fade_walk --fps 20 -o fade.png
+```
+
+Keyframe animations use `duration` as their **total** playback time. `--fps`
+(default 10, range 1–100) sets the sampling rate. Samples cover `[0%, 100%)`;
+the 100% keyframe is the interpolation boundary, not an extra playback frame.
+GIF delays use the existing writer's centisecond precision.
+
+Start with a sprite at `0%` or `from`. A sprite changes discretely at the
+keyframe that names it. Offset, opacity and transform properties interpolate
+between the keyframes defining each property, using `timing_function` on each
+interval. Missing initial properties use offset `[0, 0]`, opacity `1`, and an
+identity transform; the last supplied value holds. `linear`, named easing,
+`cubic-bezier()` and `steps()` use the same timing helpers as motion paths.
+
+Rendering uses nearest-neighbor sampling. The canvas is the largest referenced
+sprite size; rotation and scale use each sprite's center as the transform
+origin. Translation and offset move within that canvas, and content outside it
+is clipped. `--scale` scales the completed frames, including their motion.
+Transform strings use the existing transform parser's component order;
+rotation angles interpolate numerically (including full turns), while flips
+change discretely. Zero scale renders an empty frame.
+
+Invalid positions, duplicate percentage aliases, opacity outside 0–1, and
+unsupported transforms are diagnosed by both `validate` and `render`.
+Keyframes cannot be combined with a frame array, source animation, or palette
+cycling. Sampling is limited to 10,000 frames and 512 MiB of unscaled sampled
+images per animation.

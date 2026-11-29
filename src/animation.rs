@@ -84,6 +84,25 @@ pub fn validate_animation(anim: &Animation, sprites: &[Sprite]) -> Vec<Warning> 
         warnings.push(Warning::new(format!("Animation '{}': {}", anim.name, error)));
     }
 
+    if anim.keyframes.is_some() {
+        match crate::keyframes::Timeline::new(anim) {
+            Ok(timeline) => {
+                for name in timeline.sprites() {
+                    if !sprites.iter().any(|sprite| sprite.name == name) {
+                        warnings.push(Warning::new(format!(
+                            "Animation '{}' references unknown sprite '{}'",
+                            anim.name, name
+                        )));
+                    }
+                }
+            }
+            Err(error) => {
+                warnings.push(Warning::new(format!("Animation '{}': {}", anim.name, error)))
+            }
+        }
+        return warnings;
+    }
+
     // Warn if animation has no frames
     if anim.frames.is_empty() {
         warnings.push(Warning::new(format!("Animation '{}' has no frames", anim.name)));
