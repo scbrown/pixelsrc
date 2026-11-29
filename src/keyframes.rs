@@ -181,8 +181,8 @@ fn checked_transform(text: &str) -> Result<CssTransform, String> {
         parse_css_transform(text).map_err(|e| e.to_string())?
     };
     let (sx, sy) = value.scale.unwrap_or((1., 1.));
-    if !sx.is_finite() || !sy.is_finite() || sx.abs() > 64. || sy.abs() > 64. {
-        return Err("keyframe scale must be finite and within -64..64".into());
+    if !sx.is_finite() || !sy.is_finite() || sx <= 0. || sy <= 0. || sx > 64. || sy > 64. {
+        return Err("keyframe scale factors must be finite, positive, and at most 64".into());
     }
     for v in [value.rotate, value.skew_x, value.skew_y].into_iter().flatten() {
         if !v.is_finite() {
