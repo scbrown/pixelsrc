@@ -116,6 +116,19 @@ pub struct RegionDef {
     #[serde(skip_serializing_if = "Option::is_none", default, rename = "auto-outline")]
     pub auto_outline: Option<String>,
 
+    /// Select an inward band from another region's boundary.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub inset: Option<String>,
+    /// Inclusive boundary depth (outermost pixel layer is zero).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub from: Option<u32>,
+    /// Exclusive boundary depth; omitted selects all deeper pixels.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub to: Option<u32>,
+    /// Neighbor connectivity for inward distance, 4 or 8 (default 8).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub connectivity: Option<u8>,
+
     /// Generate shadow from token
     #[serde(skip_serializing_if = "Option::is_none", default, rename = "auto-shadow")]
     pub auto_shadow: Option<String>,

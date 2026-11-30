@@ -1027,6 +1027,30 @@ impl Validator {
                             );
                         }
                     }
+                    if let Some(source) = &region.inset {
+                        if !regions.contains_key(source) {
+                            self.issues.push(ValidationIssue::error(
+                                line_number,
+                                IssueType::UndefinedToken,
+                                format!(
+                                    "Region {} inset references unknown token '{}'",
+                                    token, source
+                                ),
+                            ));
+                        }
+                        if !matches!(region.connectivity.unwrap_or(8), 4 | 8)
+                            || region.to.is_some_and(|to| to < region.from.unwrap_or(0))
+                        {
+                            self.issues.push(ValidationIssue::error(
+                                line_number,
+                                IssueType::RangeValidation,
+                                format!(
+                                    "Region {} inset requires connectivity 4 or 8 and to >= from",
+                                    token
+                                ),
+                            ));
+                        }
+                    }
                     stack.extend(region.base.as_deref());
                     for nested in
                         [&region.union, &region.subtract, &region.intersect].into_iter().flatten()

@@ -383,6 +383,51 @@ pub fn subtract(
     result
 }
 
+/// Select source pixels by inward graph distance from the boundary.
+/// Boundary pixels have depth zero; holes and disconnected components count.
+pub fn inset_band(
+    pixels: &HashSet<(i32, i32)>,
+    from: u32,
+    to: Option<u32>,
+    diagonal: bool,
+) -> HashSet<(i32, i32)> {
+    use std::collections::{HashMap, VecDeque};
+    let neighbors: &[(i32, i32)] = if diagonal {
+        &[(-1, -1), (0, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (0, 1), (1, 1)]
+    } else {
+        &[(-1, 0), (1, 0), (0, -1), (0, 1)]
+    };
+    let adjacent =
+        |(x, y): (i32, i32), (dx, dy): (i32, i32)| x.checked_add(dx).zip(y.checked_add(dy));
+    let mut depths = HashMap::new();
+    let mut queue = VecDeque::new();
+    for &pixel in pixels {
+        if neighbors.iter().any(|&offset| {
+            adjacent(pixel, offset).is_none_or(|neighbor| !pixels.contains(&neighbor))
+        }) {
+            depths.insert(pixel, 0_u32);
+            queue.push_back(pixel);
+        }
+    }
+    while let Some(pixel) = queue.pop_front() {
+        let next_depth = depths[&pixel] + 1;
+        for &offset in neighbors {
+            if let Some(neighbor) = adjacent(pixel, offset) {
+                if pixels.contains(&neighbor) && !depths.contains_key(&neighbor) {
+                    depths.insert(neighbor, next_depth);
+                    queue.push_back(neighbor);
+                }
+            }
+        }
+    }
+    depths
+        .into_iter()
+        .filter_map(|(pixel, depth)| {
+            (depth >= from && to.is_none_or(|end| depth < end)).then_some(pixel)
+        })
+        .collect()
+}
+
 /// Grow a region outward by `thickness` pixels (morphological dilation).
 ///
 /// Each iteration adds every empty neighbor of a set pixel. With
