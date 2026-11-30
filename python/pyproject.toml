@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "pixelsrc"
-version = "0.2.0"
+dynamic = ["version"]
 requires-python = ">=3.9"
 classifiers = [
     "Programming Language :: Rust",
