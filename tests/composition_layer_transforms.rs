@@ -107,5 +107,5 @@ fn transformed_sprite_dimensions_are_validated() {
     }))
     .unwrap();
     let error = render_composition(&comp, &sprites(), true, None).unwrap_err();
-    assert!(error.to_string().contains("exceeds cell size"));
+    assert!(error.to_string().contains("clipped"));
 }

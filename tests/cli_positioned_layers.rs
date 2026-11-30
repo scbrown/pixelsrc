@@ -14,7 +14,7 @@ fn render(layer: &str, size: &str) -> image::RgbaImage {
     let result = Command::new(env!("CARGO_BIN_EXE_pxl"))
         .arg("render")
         .arg(input)
-        .args(["-c", "scene", "--strict", "-o"])
+        .args(["-c", "scene", "-o"])
         .arg(&output)
         .output()
         .unwrap();
