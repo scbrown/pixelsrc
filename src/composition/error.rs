@@ -21,7 +21,16 @@ pub enum CompositionError {
     /// A layer transform could not be parsed or applied in strict mode.
     #[error("Layer transform in composition '{composition_name}': {message}")]
     LayerTransform { composition_name: String, message: String },
-    /// Sprite dimensions exceed cell size
+    /// A placed sprite extends beyond the composition canvas.
+    #[error("Sprite '{sprite_name}' at {position:?} ({sprite_size:?}) is clipped by canvas {canvas_size:?} in composition '{composition_name}'")]
+    CanvasClipping {
+        sprite_name: String,
+        composition_name: String,
+        position: (i64, i64),
+        sprite_size: (u32, u32),
+        canvas_size: (u32, u32),
+    },
+    /// Legacy cell-size mismatch error; oversized cells are now supported.
     #[error("Sprite '{sprite_name}' ({sprite_w}x{sprite_h}) exceeds cell size ({cell_w}x{cell_h}) in composition '{composition_name}'", sprite_w = sprite_size.0, sprite_h = sprite_size.1, cell_w = cell_size.0, cell_h = cell_size.1)]
     SizeMismatch {
         sprite_name: String,

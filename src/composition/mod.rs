@@ -550,8 +550,8 @@ mod tests {
     }
 
     #[test]
-    fn test_sprite_larger_than_cell_lenient_warning() {
-        // Sprite larger than cell - warning in lenient mode
+    fn test_sprite_larger_than_cell_lenient_no_warning() {
+        // Sprite larger than cell fits the canvas in lenient mode
         let comp = Composition {
             name: "oversized".to_string(),
             base: None,
@@ -572,7 +572,7 @@ mod tests {
             }],
         };
 
-        // 2x2 sprite doesn't fit in 1x1 cell
+        // 2x2 sprite spans cells but fits the canvas
         let mut big_sprite = RgbaImage::new(2, 2);
         big_sprite.put_pixel(0, 0, Rgba([255, 0, 0, 255]));
         big_sprite.put_pixel(1, 0, Rgba([255, 0, 0, 255]));
@@ -582,10 +582,7 @@ mod tests {
 
         let (image, warnings) = render_composition(&comp, &sprites, false, None).unwrap();
 
-        // Should have size mismatch warning
-        assert!(!warnings.is_empty());
-        assert!(warnings[0].message.contains("exceeds cell size"));
-        assert!(warnings[0].message.contains("anchoring from top-left"));
+        assert!(warnings.is_empty());
 
         // Sprite should still render (anchored at top-left, overflowing to adjacent cells)
         assert_eq!(*image.get_pixel(0, 0), Rgba([255, 0, 0, 255]));
@@ -595,8 +592,8 @@ mod tests {
     }
 
     #[test]
-    fn test_sprite_larger_than_cell_strict_error() {
-        // Sprite larger than cell - error in strict mode
+    fn test_sprite_larger_than_cell_strict_ok() {
+        // Sprite larger than cell fits the canvas in strict mode
         let comp = Composition {
             name: "oversized_strict".to_string(),
             base: None,
@@ -617,29 +614,15 @@ mod tests {
             }],
         };
 
-        // 2x2 sprite doesn't fit in 1x1 cell
+        // 2x2 sprite spans cells but fits the canvas
         let mut big_sprite = RgbaImage::new(2, 2);
         big_sprite.put_pixel(0, 0, Rgba([255, 0, 0, 255]));
         let sprites = HashMap::from([("big_sprite".to_string(), big_sprite)]);
 
         let result = render_composition(&comp, &sprites, true, None);
 
-        assert!(result.is_err());
-        let err = result.unwrap_err();
-        match err {
-            CompositionError::SizeMismatch {
-                sprite_name,
-                sprite_size,
-                cell_size,
-                composition_name,
-            } => {
-                assert_eq!(sprite_name, "big_sprite");
-                assert_eq!(sprite_size, (2, 2));
-                assert_eq!(cell_size, (1, 1));
-                assert_eq!(composition_name, "oversized_strict");
-            }
-            _ => panic!("Expected SizeMismatch error"),
-        }
+        let (_, warnings) = result.unwrap();
+        assert!(warnings.is_empty());
     }
 
     // Task 2.4: Size Validation and Map Dimension Tests

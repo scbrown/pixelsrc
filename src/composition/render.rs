@@ -12,6 +12,36 @@ use super::context::RenderContext;
 use super::error::{CompositionError, Warning};
 use super::resolve::{resolve_blend_mode, resolve_opacity};
 
+/// Check transformed placement against the canvas, independently of grid spacing.
+fn check_canvas_bounds(
+    image: &RgbaImage,
+    (x, y): (i64, i64),
+    (width, height): (u32, u32),
+    sprite_name: &str,
+    composition_name: &str,
+    strict: bool,
+    warnings: &mut Vec<Warning>,
+) -> Result<(), CompositionError> {
+    if x < 0
+        || y < 0
+        || x + i64::from(image.width()) > i64::from(width)
+        || y + i64::from(image.height()) > i64::from(height)
+    {
+        let error = CompositionError::CanvasClipping {
+            sprite_name: sprite_name.to_string(),
+            composition_name: composition_name.to_string(),
+            position: (x, y),
+            sprite_size: image.dimensions(),
+            canvas_size: (width, height),
+        };
+        if strict {
+            return Err(error);
+        }
+        warnings.push(Warning::new(error.to_string()));
+    }
+    Ok(())
+}
+
 /// Transform a layer's input before placement, without mutating cached sprites
 /// or nested compositions reused by other layers.
 fn transform_layer_sprite<'a>(
@@ -66,11 +96,10 @@ fn transform_layer_sprite<'a>(
 /// 2. `composition.base` sprite dimensions (if base is set and found)
 /// 3. Inferred from layer maps and cell_size
 ///
-/// # Size Mismatch Handling (Task 2.5)
+/// # Canvas clipping
 ///
-/// When a sprite's dimensions exceed the cell size:
-/// - In lenient mode (strict=false): Emits a warning, sprite anchors top-left and overwrites adjacent cells
-/// - In strict mode (strict=true): Returns an error
+/// Sprites may exceed cell dimensions and draw across adjacent cells without warnings.
+/// Placed sprites extending beyond the canvas warn in lenient mode and fail in strict mode.
 ///
 /// # Examples
 ///
@@ -273,32 +302,19 @@ pub fn render_composition(
                         &mut warnings,
                     )?;
 
-                    // Check the transformed dimensions for size mismatch (Task 2.5)
-                    let sprite_width = sprite_image.width();
-                    let sprite_height = sprite_image.height();
-                    if layer.sprite.is_none()
-                        && (sprite_width > cell_size[0] || sprite_height > cell_size[1])
-                    {
-                        if strict {
-                            return Err(CompositionError::SizeMismatch {
-                                sprite_name: sprite_name.clone(),
-                                sprite_size: (sprite_width, sprite_height),
-                                cell_size: (cell_size[0], cell_size[1]),
-                                composition_name: comp.name.clone(),
-                            });
-                        } else {
-                            warnings.push(Warning::new(format!(
-                                "Sprite '{}' ({}x{}) exceeds cell size ({}x{}) in composition '{}', anchoring from top-left",
-                                sprite_name, sprite_width, sprite_height, cell_size[0], cell_size[1], comp.name
-                            )));
-                        }
-                    }
-
                     // Calculate position
                     let x = (col_idx as u32) * cell_size[0];
                     let y = (row_idx as u32) * cell_size[1];
 
-                    // Blit sprite onto canvas with blend mode and opacity (ATF-10)
+                    check_canvas_bounds(
+                        &sprite_image,
+                        (i64::from(x) + i64::from(layer.x), i64::from(y) + i64::from(layer.y)),
+                        (width, height),
+                        sprite_name,
+                        &comp.name,
+                        strict,
+                        &mut warnings,
+                    )?;
                     blit_sprite_positioned(
                         &mut canvas,
                         &sprite_image,
@@ -510,6 +526,15 @@ fn render_composition_inner(
                     let x = (col_idx as u32) * cell_size[0];
                     let y = (row_idx as u32) * cell_size[1];
 
+                    check_canvas_bounds(
+                        &sprite_image,
+                        (i64::from(x) + i64::from(layer.x), i64::from(y) + i64::from(layer.y)),
+                        (width, height),
+                        sprite_name,
+                        &comp.name,
+                        strict,
+                        &mut warnings,
+                    )?;
                     blit_sprite_positioned(
                         &mut canvas,
                         &sprite_image,

@@ -131,8 +131,9 @@ need a `sprites` map. Grid layers use a character map, a `sprites` lookup and
 ```
 
 Layers draw first to last. Transforms run before placement; blend and opacity
-apply when placed. Content outside the canvas is clipped. `cell_size` does not
-constrain directly positioned layers. Render with
+apply when placed. Sprites may span multiple cells without warnings. Content
+outside the canvas is clipped with a warning (an error under `--strict`).
+`cell_size` sets grid spacing, not a limit on sprite dimensions. Render with
 `pxl render file.pxl --composition scene -o scene.png`.
 
 ### Recoloring and Reuse
