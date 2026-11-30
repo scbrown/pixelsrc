@@ -276,6 +276,50 @@ pub fn rasterize_ellipse(cx: i32, cy: i32, rx: i32, ry: i32) -> HashSet<(i32, i3
     pixels
 }
 
+/// Rasterize an annulus with exactly the same rounded edges as circles.
+/// Inner radius zero leaves a filled disk; otherwise subtract the inner disk.
+pub fn rasterize_ring(cx: i32, cy: i32, outer: i32, inner: i32) -> HashSet<(i32, i32)> {
+    if outer <= 0 || inner < 0 || inner > outer {
+        return HashSet::new();
+    }
+    let mut pixels = rasterize_ellipse(cx, cy, outer, outer);
+    if inner > 0 {
+        let hole = rasterize_ellipse(cx, cy, inner, inner);
+        pixels.retain(|pixel| !hole.contains(pixel));
+    }
+    pixels
+}
+
+/// Rasterize a clockwise sector in screen coordinates, with zero along +x.
+/// The start ray is included and the end ray excluded; sweeps >=360 are full rings.
+pub fn rasterize_arc(
+    cx: i32,
+    cy: i32,
+    outer: i32,
+    inner: i32,
+    start: f64,
+    end: f64,
+) -> HashSet<(i32, i32)> {
+    if !start.is_finite() || !end.is_finite() {
+        return HashSet::new();
+    }
+    let mut pixels = rasterize_ring(cx, cy, outer, inner);
+    let sweep = end - start;
+    if sweep.abs() >= 360.0 {
+        return pixels;
+    }
+    let sweep = sweep.rem_euclid(360.0);
+    let start = start.rem_euclid(360.0);
+    pixels.retain(|&(x, y)| {
+        if x == cx && y == cy {
+            return sweep > 0.0;
+        }
+        let angle = f64::from(y - cy).atan2(f64::from(x - cx)).to_degrees().rem_euclid(360.0);
+        (angle - start).rem_euclid(360.0) < sweep
+    });
+    pixels
+}
+
 // ============================================================================
 // Compound Operations
 // ============================================================================

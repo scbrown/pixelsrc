@@ -512,3 +512,27 @@ COMBINED: Skull silhouette (circle + rect + polygon)
 ```
 
 > **Design tip**: Start with 2-3 basic shapes (circle + rect + polygon) for silhouettes. Get proportions right before adding detail.
+
+## Rings and arcs
+
+`ring: [cx, cy, outer_radius, inner_radius]` produces a circle minus its inner
+disk, using the same pixel-art rounding as `circle`. At the horizontal center
+line each side is `outer_radius - inner_radius` pixels thick. An inner radius
+of zero produces a filled disk. Equal radii produce an empty ring.
+
+`arc: [cx, cy, outer_radius, inner_radius, start_deg, end_deg]` selects a sector
+of that ring. Angles increase clockwise in screen coordinates from the positive
+x axis. The start ray is included and the end ray excluded. End angles wrap
+through zero; a sweep of at least 360 degrees in either direction produces the
+full ring, and equal angles produce an empty region. Inner radius zero gives
+a pie slice, including its center for a nonempty sweep.
+
+```json5
+{ type: "sprite", name: "turn", size: [17, 17], palette: { band: "#ffc91480" },
+  regions: { band: { arc: [8, 8, 7, 5, 0, 90] } } }
+```
+
+Centers and radii are integers, outer radius must be positive, and
+`0 <= inner <= outer`. Angles must be finite. Invalid values produce named
+validation errors, including inside compound regions without an explicit canvas.
+Rings and arcs support the same compound operations and modifiers as circles.

@@ -67,6 +67,11 @@ pub fn rasterize_region(
 ) -> HashSet<(i32, i32)> {
     let mut pixels = HashSet::new();
 
+    if let Some(error) = region.annular_error() {
+        warnings.push(Warning::new(error));
+        return pixels;
+    }
+
     // Handle shape primitives
     if let Some(points_data) = &region.points {
         let points: Vec<(i32, i32)> =
@@ -117,6 +122,17 @@ pub fn rasterize_region(
         pixels = rasterize_ellipse(cx as i32, cy as i32, rx as i32, ry as i32);
     } else if let Some([cx, cy, r]) = region.circle {
         pixels = rasterize_ellipse(cx as i32, cy as i32, r as i32, r as i32);
+    } else if let Some([cx, cy, outer, inner]) = region.ring {
+        pixels = crate::shapes::rasterize_ring(cx, cy, outer, inner);
+    } else if let Some([cx, cy, outer, inner, start, end]) = region.arc {
+        pixels = crate::shapes::rasterize_arc(
+            cx as i32,
+            cy as i32,
+            outer as i32,
+            inner as i32,
+            start,
+            end,
+        );
     } else if let Some(polygon_data) = &region.polygon {
         let vertices: Vec<(i32, i32)> =
             polygon_data.iter().map(|[x, y]| (*x as i32, *y as i32)).collect();
