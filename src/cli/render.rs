@@ -231,14 +231,18 @@ pub fn run_render(
                             name,
                         ) {
                             Ok(palette) => sprite.palette = PaletteRef::Inline(palette.colors),
-                            Err(error) => {
-                                eprintln!(
-                                    "Error: {}: sprite '{}': {}",
-                                    source.display(),
-                                    sprite.name,
-                                    error
-                                );
-                                return ExitCode::from(EXIT_ERROR);
+                            Err(_) => {
+                                // A broken include is only diagnostic when this sprite is
+                                // selected. Keep the renderer's lenient/strict behavior,
+                                // but bind its deferred lookup to the declaring source.
+                                let path = directory.join(path);
+                                let suffix =
+                                    name.map(|name| format!("#{name}")).unwrap_or_default();
+                                sprite.palette = PaletteRef::Named(format!(
+                                    "@include:{}{}",
+                                    path.display(),
+                                    suffix
+                                ));
                             }
                         }
                     }

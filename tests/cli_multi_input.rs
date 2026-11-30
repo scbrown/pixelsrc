@@ -79,3 +79,63 @@ fn missing_files_and_empty_directories_are_errors() {
         assert!(!dir.path().join("out.png").exists());
     }
 }
+
+#[test]
+fn missing_includes_only_affect_selected_sprites_and_follow_strictness() {
+    let dir = tempfile::tempdir().unwrap();
+    let sub = dir.path().join("sub");
+    std::fs::create_dir(&sub).unwrap();
+    let good = dir.path().join("good.pxl");
+    let bad = sub.join("bad.pxl");
+    std::fs::write(&good, format!("{PALETTE}\n{SPRITE}")).unwrap();
+    std::fs::write(
+        &bad,
+        SPRITE
+            .replace("name:\"dot\"", "name:\"bad\"")
+            .replace("palette:\"p\"", "palette:\"@include:missing.pxl#p\""),
+    )
+    .unwrap();
+    let all = sub.join("all.pxl");
+    std::fs::write(
+        &all,
+        format!("{PALETTE}\n{SPRITE}\n{}", std::fs::read_to_string(&bad).unwrap()),
+    )
+    .unwrap();
+    for inputs in [vec![&good, &bad], vec![&all]] {
+        for selected in ["dot", "bad"] {
+            for strict in [false, true] {
+                let output = dir.path().join(format!("{selected}-{strict}.png"));
+                let mut cmd = Command::new(env!("CARGO_BIN_EXE_pxl"));
+                cmd.arg("render")
+                    .args(&inputs)
+                    .args(["--no-project", "-s", selected, "-o"])
+                    .arg(&output);
+                if strict {
+                    cmd.arg("--strict");
+                }
+                let result = cmd.output().unwrap();
+                let stderr = String::from_utf8_lossy(&result.stderr);
+                assert_eq!(
+                    result.status.success(),
+                    !(selected == "bad" && strict),
+                    "{selected}/{strict}: {stderr}"
+                );
+                assert_eq!(output.exists(), result.status.success());
+                if selected == "dot" {
+                    assert!(!stderr.contains("missing.pxl"), "{stderr}");
+                    assert_eq!(
+                        image::open(&output).unwrap().to_rgba8().get_pixel(0, 0).0,
+                        [255, 0, 0, 255]
+                    );
+                } else {
+                    assert!(stderr.contains("missing.pxl"), "{stderr}");
+                    assert!(stderr.contains("sub"), "{stderr}");
+                    assert!(
+                        stderr.contains(if strict { "Error:" } else { "Warning:" }),
+                        "{stderr}"
+                    );
+                }
+            }
+        }
+    }
+}
