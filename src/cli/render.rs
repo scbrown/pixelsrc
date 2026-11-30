@@ -27,7 +27,7 @@ use super::{EXIT_ERROR, EXIT_INVALID_ARGS, EXIT_SUCCESS};
 /// Execute the render command
 #[allow(clippy::too_many_arguments)]
 pub fn run_render(
-    input: &PathBuf,
+    inputs: &[PathBuf],
     output: Option<&std::path::Path>,
     sprite_filter: Option<&str>,
     composition_filter: Option<&str>,
@@ -53,6 +53,24 @@ pub fn run_render(
     origin: Option<&str>,
     fps: Option<u32>,
 ) -> ExitCode {
+    let mut files = Vec::new();
+    for input in inputs {
+        if input.is_dir() {
+            let mut directory_files = super::find_pixelsrc_files(input);
+            directory_files.sort();
+            if directory_files.is_empty() {
+                eprintln!("Error: No Pixelsrc files in '{}'", input.display());
+                return ExitCode::from(EXIT_INVALID_ARGS);
+            }
+            files.extend(directory_files);
+        } else {
+            files.push(input.clone());
+        }
+    }
+    let Some(input) = files.first() else {
+        eprintln!("Error: At least one input file is required");
+        return ExitCode::from(EXIT_INVALID_ARGS);
+    };
     let aa_config = AntialiasConfig {
         enabled: antialias.is_some(),
         algorithm: antialias.unwrap_or_default(),
@@ -157,29 +175,29 @@ pub fn run_render(
         }
     };
 
-    // Open input file
-    let file = match File::open(input) {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("Error: Cannot open input file '{}': {}", input.display(), e);
-            return ExitCode::from(EXIT_INVALID_ARGS);
+    // Parse each source separately so diagnostics retain original locations.
+    let mut objects = Vec::new();
+    let mut all_warnings = Vec::new();
+    for source in &files {
+        let file = match File::open(source) {
+            Ok(file) => file,
+            Err(error) => {
+                eprintln!("Error: Cannot open input file '{}': {}", source.display(), error);
+                return ExitCode::from(EXIT_INVALID_ARGS);
+            }
+        };
+        let parsed = parse_stream(BufReader::new(file));
+        for warning in parsed.warnings {
+            all_warnings.push(format!(
+                "{}:line {}: {}",
+                source.display(),
+                warning.line,
+                warning.message
+            ));
         }
-    };
-
-    // Parse JSONL stream
-    let reader = BufReader::new(file);
-    let parse_result = parse_stream(reader);
-
-    // Collect all warnings
-    let mut all_warnings: Vec<String> = Vec::new();
-
-    // Add parse warnings
-    for warning in &parse_result.warnings {
-        all_warnings.push(format!("line {}: {}", warning.line, warning.message));
+        objects.extend(parsed.objects.into_iter().map(|object| (source, object)));
     }
-
-    // In strict mode, parse warnings are fatal
-    if strict && !parse_result.warnings.is_empty() {
+    if strict && !all_warnings.is_empty() {
         for warning in &all_warnings {
             eprintln!("Error: {}", warning);
         }
@@ -194,15 +212,47 @@ pub fn run_render(
     let mut compositions_by_name: HashMap<String, Composition> = HashMap::new();
     let mut particles_by_name: HashMap<String, crate::models::Particle> = HashMap::new();
 
-    for obj in parse_result.objects {
+    for (source, obj) in objects {
         match obj {
             TtpObject::Palette(palette) => {
                 local_palette_registry.register(palette);
             }
-            TtpObject::Sprite(sprite) => {
+            TtpObject::Sprite(mut sprite) => {
+                // Resolve includes against the file that declares the sprite.
+                if let PaletteRef::Named(reference) = &sprite.palette {
+                    if let Some((path, name)) = parse_include_ref(reference) {
+                        let absolute =
+                            std::fs::canonicalize(source).unwrap_or_else(|_| source.clone());
+                        let directory = absolute.parent().unwrap_or(std::path::Path::new("."));
+                        match resolve_include_with_detection(
+                            path,
+                            directory,
+                            &mut HashSet::new(),
+                            name,
+                        ) {
+                            Ok(palette) => sprite.palette = PaletteRef::Inline(palette.colors),
+                            Err(_) => {
+                                // A broken include is only diagnostic when this sprite is
+                                // selected. Keep the renderer's lenient/strict behavior,
+                                // but bind its deferred lookup to the declaring source.
+                                let path = directory.join(path);
+                                let suffix =
+                                    name.map(|name| format!("#{name}")).unwrap_or_default();
+                                sprite.palette = PaletteRef::Named(format!(
+                                    "@include:{}{}",
+                                    path.display(),
+                                    suffix
+                                ));
+                            }
+                        }
+                    }
+                }
                 if sprites_by_name.contains_key(&sprite.name) {
-                    let warning_msg =
-                        format!("Duplicate sprite name '{}', using latest", sprite.name);
+                    let warning_msg = format!(
+                        "{}: Duplicate sprite name '{}', using latest",
+                        source.display(),
+                        sprite.name
+                    );
                     all_warnings.push(warning_msg);
                     if strict {
                         for warning in &all_warnings {
@@ -216,8 +266,11 @@ pub fn run_render(
             }
             TtpObject::Animation(anim) => {
                 if animations_by_name.contains_key(&anim.name) {
-                    let warning_msg =
-                        format!("Duplicate animation name '{}', using latest", anim.name);
+                    let warning_msg = format!(
+                        "{}: Duplicate animation name '{}', using latest",
+                        source.display(),
+                        anim.name
+                    );
                     all_warnings.push(warning_msg);
                     if strict {
                         for warning in &all_warnings {
@@ -230,8 +283,11 @@ pub fn run_render(
             }
             TtpObject::Composition(comp) => {
                 if compositions_by_name.contains_key(&comp.name) {
-                    let warning_msg =
-                        format!("Duplicate composition name '{}', using latest", comp.name);
+                    let warning_msg = format!(
+                        "{}: Duplicate composition name '{}', using latest",
+                        source.display(),
+                        comp.name
+                    );
                     all_warnings.push(warning_msg);
                     if strict {
                         for warning in &all_warnings {

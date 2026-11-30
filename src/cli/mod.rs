@@ -71,8 +71,9 @@ pub struct Cli {
 pub enum Commands {
     /// Render sprites from a Pixelsrc file to PNG
     Render {
-        /// Input file containing palette and sprite definitions (.pxl or .jsonl)
-        input: PathBuf,
+        /// Input files or directories (.pxl or .jsonl), loaded in argument order
+        #[arg(required = true, num_args = 1..)]
+        input: Vec<PathBuf>,
 
         /// Output file or directory.
         /// If omitted: {input}_{sprite}.png
