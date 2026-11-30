@@ -70,6 +70,14 @@ pub struct RegionDef {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub circle: Option<[u32; 3]>,
 
+    /// Annulus [cx, cy, outer_radius, inner_radius], using circle pixel rounding.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub ring: Option<[i32; 4]>,
+
+    /// Annular sector [cx, cy, outer_radius, inner_radius, start_degrees, end_degrees].
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub arc: Option<[f64; 6]>,
+
     /// Filled polygon from vertices: [[x, y], ...]
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub polygon: Option<Vec<[u32; 2]>>,
@@ -192,4 +200,34 @@ pub struct RegionDef {
     /// Per-region antialiasing configuration (overrides sprite/atlas/defaults)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub antialias: Option<RegionAAOverride>,
+}
+
+impl RegionDef {
+    /// Diagnose invalid annular geometry before integer conversion or allocation.
+    pub fn annular_error(&self) -> Option<String> {
+        let values = if let Some(ring) = self.ring {
+            ring.map(f64::from).to_vec()
+        } else {
+            self.arc?.to_vec()
+        };
+        if values.iter().any(|value| !value.is_finite()) {
+            return Some("ring/arc coordinates and angles must be finite".into());
+        }
+        if values[..4].iter().any(|value| {
+            value.fract() != 0.0 || *value < f64::from(i32::MIN) || *value > f64::from(i32::MAX)
+        }) {
+            return Some("ring/arc centers and radii must be 32-bit integers".into());
+        }
+        let (cx, cy, outer, inner) = (values[0], values[1], values[2], values[3]);
+        if outer <= 0.0 || inner < 0.0 || inner > outer {
+            return Some("ring/arc requires outer > 0 and 0 <= inner <= outer".into());
+        }
+        if [cx - outer, cx + outer, cy - outer, cy + outer]
+            .iter()
+            .any(|value| *value < f64::from(i32::MIN) || *value > f64::from(i32::MAX))
+        {
+            return Some("ring/arc bounds exceed 32-bit coordinates".into());
+        }
+        None
+    }
 }

@@ -997,6 +997,16 @@ impl Validator {
             for token in names {
                 let mut stack = vec![&regions[token]];
                 while let Some(region) = stack.pop() {
+                    if let Some(error) = region.annular_error() {
+                        self.issues.push(
+                            ValidationIssue::error(
+                                line_number,
+                                IssueType::RangeValidation,
+                                format!("Region {}: {}", token, error),
+                            )
+                            .with_context(format!("sprite \"{}\"", name)),
+                        );
+                    }
                     if let Some(path) = &region.path {
                         if let Err(error) = crate::path::parse_path(path) {
                             self.issues.push(
