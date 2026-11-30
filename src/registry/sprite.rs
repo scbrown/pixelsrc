@@ -90,6 +90,31 @@ pub struct ResolvedSprite {
     pub regions: Option<indexmap::IndexMap<String, RegionDef>>,
 }
 
+/// Resolve remaps simultaneously so swaps do not depend on map iteration order.
+fn remap_tokens(
+    palette: &mut HashMap<String, String>,
+    tokens: &HashMap<String, String>,
+    strict: bool,
+    warnings: &mut Vec<SpriteWarning>,
+) -> Result<(), SpriteError> {
+    let original = palette.clone();
+    let mut mappings: Vec<_> = tokens.iter().collect();
+    mappings.sort();
+    for (source, target) in mappings {
+        if let Some(color) = original.get(target) {
+            palette.insert(source.clone(), color.clone());
+        } else {
+            let message =
+                format!("Token remap '{}' references unknown palette token '{}'", source, target);
+            if strict {
+                return Err(SpriteError::NotFound(message));
+            }
+            warnings.push(SpriteWarning { message });
+        }
+    }
+    Ok(())
+}
+
 /// Registry for sprites and variants.
 ///
 /// Handles resolution of sprite names to renderable sprites, including
@@ -339,7 +364,7 @@ impl SpriteRegistry {
             }
         };
 
-        let palette = if let Some(mut base_palette) = inherited_palette {
+        let mut palette = if let Some(mut base_palette) = inherited_palette {
             for (token, color) in own_palette {
                 base_palette.insert(token, color);
             }
@@ -347,6 +372,8 @@ impl SpriteRegistry {
         } else {
             own_palette
         };
+
+        remap_tokens(&mut palette, &sprite.tokens, strict, &mut warnings)?;
 
         // Apply a sprite-level group translation last, after inheritance and
         // region merging, by expanding it into per-region `translate` offsets.
@@ -418,6 +445,7 @@ impl SpriteRegistry {
         for (token, color) in &variant.palette {
             resolved.palette.insert(token.clone(), color.clone());
         }
+        remap_tokens(&mut resolved.palette, &variant.tokens, strict, &mut resolved.warnings)?;
         Ok(resolved)
     }
 

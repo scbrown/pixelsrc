@@ -956,6 +956,7 @@ mod tests {
             base: "base".to_string(),
             palette: HashMap::from([("{a}".to_string(), "#0000FF".to_string())]),
             transform: Some(vec![TransformSpec::String("mirror-h".to_string())]),
+            ..Default::default()
         };
         sprite_registry.register_variant(variant);
 
