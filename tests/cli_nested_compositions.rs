@@ -54,11 +54,11 @@ fn nested_composition_cycle_is_an_error_even_when_lenient() {
 }
 
 #[test]
-fn strict_flat_size_validation_is_preserved() {
+fn strict_flat_render_accepts_sprites_larger_than_cells() {
     let dir = tempfile::tempdir().unwrap();
     let input = dir.path().join("oversized.pxl");
     let fixture = std::fs::read_to_string("tests/fixtures/valid/nested_structured.pxl").unwrap();
-    // The pair's 4x4 sprites cannot fit 1x1 cells.
+    // Grid spacing does not limit sprite dimensions when the canvas contains them.
     std::fs::write(&input, fixture.replace("cell_size: [4, 4]", "cell_size: [1, 1]")).unwrap();
     let result = Command::new(env!("CARGO_BIN_EXE_pxl"))
         .arg("render")
@@ -67,8 +67,8 @@ fn strict_flat_size_validation_is_preserved() {
         .arg(dir.path().join("oversized.png"))
         .output()
         .unwrap();
-    assert!(!result.status.success());
-    assert!(!dir.path().join("oversized.png").exists());
+    assert!(result.status.success(), "{}", String::from_utf8_lossy(&result.stderr));
+    assert!(dir.path().join("oversized.png").exists());
 }
 
 #[test]
