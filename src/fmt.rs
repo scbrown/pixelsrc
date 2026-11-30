@@ -118,6 +118,13 @@ fn format_sprite(sprite: &Sprite) -> String {
         }
     }
 
+    if let Some(source) = &sprite.source {
+        s.push_str(&format!(", \"source\": \"{}\"", escape_json_string(source)));
+    }
+    if !sprite.tokens.is_empty() {
+        s.push_str(&format!(", \"tokens\": {}", format_inline_palette(&sprite.tokens)));
+    }
+
     // Regions (if present)
     if let Some(regions) = &sprite.regions {
         s.push_str(r#", "regions": "#);
@@ -364,7 +371,11 @@ fn format_variant(variant: &Variant) -> String {
         s.push('"');
     }
 
-    s.push_str("}}");
+    s.push('}');
+    if !variant.tokens.is_empty() {
+        s.push_str(&format!(", \"tokens\": {}", format_inline_palette(&variant.tokens)));
+    }
+    s.push('}');
     s
 }
 

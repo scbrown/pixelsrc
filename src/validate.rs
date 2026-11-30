@@ -357,6 +357,7 @@ pub struct Validator {
     /// source/extends/variant geometry resolution as rendering, including forward references.
     token_sprites: SpriteRegistry,
     token_palettes: PaletteRegistry,
+    variant_lines: HashMap<String, usize>,
 }
 
 impl Default for Validator {
@@ -389,6 +390,7 @@ impl Validator {
             sprite_palette_chain: HashMap::new(),
             token_sprites: SpriteRegistry::new(),
             token_palettes: PaletteRegistry::new(),
+            variant_lines: HashMap::new(),
         }
     }
 
@@ -539,6 +541,9 @@ impl Validator {
             }
             TtpObject::Variant(variant) => {
                 self.validate_variant(line_number, &variant.name, &variant.palette);
+                self.variant_lines.insert(variant.name.clone(), line_number);
+                self.sprite_palette_chain
+                    .insert(variant.name.clone(), (None, Some(variant.base.clone())));
                 self.token_sprites.register_variant(variant);
             }
             TtpObject::Particle(particle) => {
@@ -1148,6 +1153,33 @@ impl Validator {
     /// the end of a file pass; only palettes referenced by at least one
     /// local sprite are checked, so palette-only library files stay quiet.
     pub fn report_unused_palette_tokens(&mut self) {
+        // All definitions are present now, including forward-referenced bases.
+        for (name, variant) in self.token_sprites.variants() {
+            let line = self.variant_lines.get(name).copied().unwrap_or(0);
+            if let Ok(base) = self.token_sprites.resolve(&variant.base, &self.token_palettes, false)
+            {
+                for (token, color) in &variant.palette {
+                    if base.palette.contains_key(color) && parse_color(color).is_ok() {
+                        self.issues.push(ValidationIssue::warning(line, IssueType::InvalidColor,
+                            format!("Variant '{}' palette value '{}' is also a base palette token; use tokens: {{ {}: \"{}\" }} for token remapping", name, color, token, color)));
+                    }
+                }
+                let mut effective = base.palette;
+                effective.extend(variant.palette.clone());
+                for (source, target) in &variant.tokens {
+                    if !effective.contains_key(target) {
+                        self.issues.push(ValidationIssue::error(
+                            line,
+                            IssueType::UndefinedToken,
+                            format!(
+                                "Variant '{}' token '{}' references unknown palette token '{}'",
+                                name, source, target
+                            ),
+                        ));
+                    }
+                }
+            }
+        }
         // Resolve effective regions instead of counting only locally declared
         // keys. This also respects extends removal/patching and source chains.
         for name in self.sprite_palette_chain.keys() {
@@ -1168,6 +1200,13 @@ impl Validator {
                 let used = self.used_palette_tokens.entry(palette_name).or_default();
                 if let Some(regions) = resolved.regions {
                     used.extend(regions.into_keys());
+                }
+                // Targets of remaps consume palette entries even though region names stay stable.
+                if let Some(sprite) = self.token_sprites.get_sprite(name) {
+                    used.extend(sprite.tokens.values().cloned());
+                }
+                if let Some(variant) = self.token_sprites.get_variant(name) {
+                    used.extend(variant.tokens.values().cloned());
                 }
             }
         }

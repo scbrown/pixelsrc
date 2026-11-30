@@ -129,6 +129,9 @@ pub struct Sprite {
     /// inherited; the validator flags an omitted palette on any other sprite.
     #[serde(default)]
     pub palette: PaletteRef,
+    /// Remap inherited region tokens to tokens in the effective palette.
+    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
+    pub tokens: HashMap<String, String>,
     /// Reference to another sprite by name (mutually exclusive with `regions`)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub source: Option<String>,

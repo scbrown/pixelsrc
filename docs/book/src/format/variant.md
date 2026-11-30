@@ -279,3 +279,21 @@ When to use each approach:
 ```
 
 Four gem sprites from one structure definition.
+
+## Remap palette tokens
+
+Use `tokens` to draw a base region using another entry of the effective palette:
+
+```json5
+{ type: "palette", name: "theme", colors: { band: "#888888", gold: "#ffc914" } }
+{ type: "sprite", name: "band", size: [8, 2], palette: "theme", regions: { band: { rect: [0, 0, 8, 2] } } }
+{ type: "variant", name: "gold_band", base: "band", tokens: { band: "gold" } }
+```
+
+The result uses `#ffc914`, not CSS `gold`. `palette` overrides remain literal
+colors and apply before token lookup. Remaps are simultaneous, so token swaps
+work without depending on map order. Missing targets warn in lenient rendering
+and fail under `--strict`. Validation warns when a palette override is both a
+CSS color name and a base palette token; use `tokens` when the token is intended.
+The same `tokens` field works on sprites using `source`. Geometry and region
+references stay unchanged, and the base sprite is never mutated.
