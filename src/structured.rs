@@ -163,6 +163,18 @@ pub fn rasterize_region(
         } else {
             warnings.push(Warning::new(format!("Invalid fill reference: {}", fill_ref)));
         }
+    } else if let Some(source_name) = &region.inset {
+        let from = region.from.unwrap_or(0);
+        let connectivity = region.connectivity.unwrap_or(8);
+        if !matches!(connectivity, 4 | 8) || region.to.is_some_and(|to| to < from) {
+            warnings
+                .push(Warning::new("Invalid inset: require connectivity 4 or 8 and to >= from"));
+        } else if let Some(source) = all_regions.get(source_name) {
+            pixels = crate::shapes::inset_band(source, from, region.to, connectivity == 8);
+        } else {
+            warnings
+                .push(Warning::new(format!("Unknown token '{}' in inset reference", source_name)));
+        }
     } else if let Some(source_name) = &region.auto_shadow {
         // Generate shadow by offsetting source region's pixels
         if let Some(source_pixels) = all_regions.get(source_name) {
@@ -465,6 +477,9 @@ fn apply_repeat_and_jitter(
 /// nested inside `union`, `base`, `subtract` and `intersect`.
 fn region_references<'a>(region: &'a RegionDef, refs: &mut Vec<&'a str>) {
     if let Some(target) = region.fill.as_deref().and_then(parse_fill_reference) {
+        refs.push(target);
+    }
+    if let Some(target) = &region.inset {
         refs.push(target);
     }
     if let Some(target) = &region.auto_outline {

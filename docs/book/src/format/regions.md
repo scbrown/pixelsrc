@@ -402,6 +402,29 @@ regions nested inside `union`, `base`, `subtract` or `intersect`.
 
 ## Auto-Generation
 
+### Inset bands
+
+`inset: "glyph"` selects pixels inside another region according to their depth
+from its boundary. `from` is inclusive (default 0); `to` is exclusive (omitted
+means all deeper pixels). The outermost pixel layer has depth 0. Connectivity
+is 8 by default; set `connectivity: 4` for cardinal-neighbor distance. Holes and
+every disconnected component contribute boundaries.
+
+```json5
+regions: {
+  glyph: { rect: [0, 0, 9, 9] },
+  line1: { inset: "glyph", from: 0, to: 2, z: 1 },
+  line2: { inset: "glyph", from: 2, to: 4, z: 1 },
+  core: { inset: "glyph", from: 4, connectivity: 8, z: 1 },
+}
+```
+
+These bands are disjoint and remain subsets of `glyph`; an open-ended range
+also provides an inward shrink. Source regions can be declared later and inset
+references work inside compound regions. Missing sources, invalid connectivity
+and reversed ranges are diagnosed. The operation does not change its source or
+depend on canvas clipping.
+
 ### Auto-Outline
 
 Generate a silhouette outline around another region. The source region is
@@ -442,7 +465,7 @@ _: "background"
 
 Regions are processed in two passes:
 
-1. **Shape resolution** (dependency order): Each region is rasterized after its `fill`, `except`, `auto-outline` and `auto-shadow` dependencies, including nested compound operations. A boundary may appear later in the source. Painting is a separate stable z sort over definition order.
+1. **Shape resolution** (dependency order): Each region is rasterized after its `fill`, `except`, `inset`, `auto-outline` and `auto-shadow` dependencies, including nested compound operations. A boundary may appear later in the source. Painting is a separate stable z sort over definition order.
 
 2. **Validation** (after all resolved): Constraints (`within`, `adjacent-to`) are checked. These can reference any region.
 
