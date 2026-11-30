@@ -15,3 +15,8 @@ def test_version_format():
     parts = pixelsrc.__version__.split(".")
     assert len(parts) >= 2
     assert all(p.isdigit() for p in parts)
+
+
+def test_version_matches_installed_distribution():
+    from importlib.metadata import version
+    assert pixelsrc.__version__ == version("pixelsrc")

@@ -4,10 +4,8 @@ Native Python bindings for the pixelsrc pixel art format and compiler.
 Provides parsing, rendering, validation, and PNG import via PyO3 FFI.
 """
 
-__version__ = "0.2.0"
-
 from pixelsrc._native import *  # noqa: F401, F403
-from pixelsrc._native import RenderResult
+from pixelsrc._native import RenderResult, __version__
 
 
 def _render_result_to_numpy(self):
