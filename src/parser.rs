@@ -86,6 +86,10 @@ pub fn parse_stream<R: Read>(reader: R) -> ParseResult {
             }
         }
 
+        // Remember the actual object start after skipped blank/comment lines.
+        if accumulator.is_empty() {
+            start_line = current_line;
+        }
         // Add line to accumulator
         if !accumulator.is_empty() {
             accumulator.push('\n');

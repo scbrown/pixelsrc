@@ -135,6 +135,12 @@ apply when placed. Content outside the canvas is clipped. `cell_size` does not
 constrain directly positioned layers. Render with
 `pxl render file.pxl --composition scene -o scene.png`.
 
+Render multiple source files into one shared registry with
+`pxl render palettes.pxl sprites.pxl scene.pxl -c scene -o scene.png`.
+Inputs load in argument order; directories load `.pxl` and `.jsonl` files
+recursively in sorted path order. Parse diagnostics keep the source filename
+and line. Without `-o`, output naming uses the first source file.
+
 ### Recoloring and Reuse
 
 ```json5
