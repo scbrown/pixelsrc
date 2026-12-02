@@ -1128,6 +1128,7 @@ mod tests {
         atlases.insert(
             atlas_name.to_string(),
             ConfigAtlas {
+                palette: Default::default(),
                 sources: sources.into_iter().map(String::from).collect(),
                 max_size: [1024, 1024],
                 padding: Some(0),
@@ -1400,6 +1401,7 @@ mod tests {
         atlases.insert(
             "ui".to_string(),
             ConfigAtlas {
+                palette: Default::default(),
                 sources: vec!["sprites/**/*.pxl".to_string()],
                 max_size: [1024, 1024],
                 padding: Some(0),

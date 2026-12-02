@@ -1,11 +1,13 @@
 //! Shared in-memory rendering for embedded APIs.
 use crate::composition::{render_composition, RenderContext};
 use crate::models::{Composition, Sprite, TtpObject};
+#[cfg(feature = "wasm")]
 use crate::parser::parse_stream;
 use crate::registry::{PaletteRegistry, SpriteRegistry};
 use crate::renderer::render_resolved;
 use image::RgbaImage;
 use std::collections::HashMap;
+#[cfg(feature = "wasm")]
 use std::io::Cursor;
 
 /// Everything a stream defines, indexed for rendering by name.
@@ -15,10 +17,13 @@ pub(crate) struct Scene {
     sprites: HashMap<String, Sprite>,
     compositions: HashMap<String, Composition>,
     /// Sprites, variants and compositions in definition order.
+    #[cfg_attr(not(feature = "wasm"), allow(dead_code))]
+    // Only the WASM API lists renderables.
     pub(crate) names: Vec<(&'static str, String)>,
     pub(crate) warnings: Vec<String>,
 }
 
+#[cfg(feature = "wasm")]
 pub(crate) fn load_scene(jsonl: &str) -> Scene {
     let parsed = parse_stream(Cursor::new(jsonl));
     let warnings =
@@ -153,6 +158,7 @@ fn render_named_with_context(
     result
 }
 
+#[cfg(feature = "wasm")]
 pub(crate) fn encode_png(image: &RgbaImage) -> Vec<u8> {
     use image::ImageEncoder;
     let mut png_data = Vec::new();
