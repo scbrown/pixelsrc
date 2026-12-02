@@ -47,7 +47,7 @@ pub fn get_shape_hover(shape: &str) -> Option<String> {
             "**Shape: Polygon**\n\nFilled polygon from vertices.\n\n```json5\npolygon: [[0, 0], [8, 0], [4, 8]]\n```".to_string(),
         ),
         "path" => Some(
-            "**Shape: Path**\n\nSVG-lite path syntax.\n\n**Supported commands:** M (move), L (line), H (horizontal), V (vertical), Z (close)\n\n```json5\npath: \"M2,0 L6,0 L8,2 Z\"\n```".to_string(),
+            "**Shape: Path**\n\nSVG path syntax (absolute or relative), flattened at 0.25 pixel tolerance.\n\n**Supported commands:** M (move), L (line), H (horizontal), V (vertical), C/S (cubic), Q/T (quadratic), A (arc), Z (close). Closed subpaths use nonzero fill (or fill-rule: evenodd); open subpaths use thickness\n\n```json5\npath: \"M2,0 L6,0 L8,2 Z\"\n```".to_string(),
         ),
         "fill" => Some(
             "**Shape: Fill**\n\nFlood fill inside a boundary.\n\n```json5\nfill: \"inside(outline)\"\n```\n\nOptional: `seed: [x, y]` (starting point)".to_string(),

@@ -3,7 +3,7 @@ use std::process::Command;
 
 #[test]
 fn invalid_path_is_an_error_with_parser_cause() {
-    for path in ["M2,13 C2,2 13,2 13,13 Z", "M0,0 L5", ""] {
+    for path in ["M2,13 X2,2 13,2 13,13 Z", "M0,0 L5", ""] {
         let dir = tempfile::tempdir().unwrap();
         let input = dir.path().join("invalid.pxl");
         let text = format!(
@@ -18,7 +18,7 @@ fn invalid_path_is_an_error_with_parser_cause() {
         assert!(!output.status.success(), "{message}");
         let cause = pixelsrc::path::parse_path(path).unwrap_err().to_string();
         assert!(message.contains(&cause), "{message}");
-        assert!(message.contains("M/m, L/l, H/h, V/v, Z/z"), "{message}");
+        assert!(message.contains("M/m, L/l, H/h, V/v, C/c"), "{message}");
         let result = pixelsrc::lsp_agent_client::LspAgentClient::new().verify_content(&text);
         assert!(!result.valid);
         assert!(result.errors.iter().any(|error| error.message.contains(&cause)));
@@ -28,7 +28,7 @@ fn invalid_path_is_an_error_with_parser_cause() {
 #[test]
 fn nested_paths_are_checked_without_canvas_dimensions() {
     for field in ["base", "union", "subtract", "intersect"] {
-        let nested = serde_json::json!({"path":"M0,0 C1,1 2,2 3,3"});
+        let nested = serde_json::json!({"path":"M0,0 X1,1 2,2 3,3"});
         let value = if field == "base" { nested } else { serde_json::json!([nested]) };
         let text = serde_json::json!({"type":"sprite","name":"nested","palette":{"b":"#0000ff"},"regions":{"b":{field:value}}}).to_string();
         let mut validator = pixelsrc::validate::Validator::new();
@@ -39,7 +39,7 @@ fn nested_paths_are_checked_without_canvas_dimensions() {
             .find(|issue| issue.issue_type == pixelsrc::validate::IssueType::InvalidPath)
             .expect("nested path error");
         assert_eq!(issue.severity, pixelsrc::validate::Severity::Error);
-        assert!(issue.message.contains("unknown command 'C'"));
+        assert!(issue.message.contains("unknown command 'X'"));
         #[cfg(feature = "lsp")]
         {
             let diagnostic = pixelsrc::lsp::PixelsrcLanguageServer::issue_to_diagnostic(issue);
