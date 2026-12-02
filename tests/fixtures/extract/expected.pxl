@@ -1,0 +1,23 @@
+/* Included colors.
+ * Keep this block with the palette. */
+{type:"palette",name:"red",colors:{x:"#ff0000"}}
+// Included palette edge.
+{"type":"sprite","name":"dot","size":[1,1],"palette":"red","regions":{"x":{"points":[[0,0]],"z":0}}}
+// Source edge.
+{type:"sprite",name:"left",source:"dot"}
+// Variant base edge.
+{type:"variant",name:"right",base:"dot",palette:{}}
+// Grid sprite map, with a diamond through left and right.
+{type:"composition",name:"pair",size:[2,1],sprites:{L:"left",R:"right"},layers:[{map:["LR"]}]}
+// Nested positioned layer.
+{type:"composition",name:"nested",size:[2,1],sprites:{},layers:[{sprite:"pair"}]}
+// Scene comes first in the input, last in the extract.
+{type:"composition",name:"scene",base:"nested",size:[2,1],sprites:{},layers:[{sprite:"right",x:1}]}
+// Local colors.
+{type:"palette",name:"blue",colors:{x:"#0000ff"}}
+// Named palette edge.
+{type:"sprite",name:"blue_dot",size:[1,1],palette:"blue",regions:{x:{points:[[0,0]],z:0}}}
+// Animation frames can be compositions or sprites.
+{type:"animation",name:"walk",frames:["scene","blue_dot"],duration:100}
+// Animation source edge.
+{type:"animation",name:"reel",source:"walk"}

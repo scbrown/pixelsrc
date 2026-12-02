@@ -46,6 +46,7 @@
 - [import](cli/import.md)
 - [validate](cli/validate.md)
 - [fmt](cli/fmt.md)
+- [extract](cli/extract.md)
 - [explain](cli/explain.md)
 - [diff](cli/diff.md)
 - [suggest](cli/suggest.md)

@@ -23,6 +23,7 @@ struct SourceFile {
 pub struct Project {
     scene: Scene,
     source_count: u32,
+    objects: crate::registry::ObjectRegistry,
 }
 
 #[wasm_bindgen]
@@ -41,6 +42,14 @@ impl Project {
     /// Return renderable names in source/definition order, prefixed by kind.
     pub fn list_renderables(&self) -> Vec<String> {
         self.scene.names.iter().map(|(kind, name)| format!("{}:{}", kind, name)).collect()
+    }
+
+    /// Extract a named object and its dependencies, resolving supplied includes.
+    pub fn closure(&self, name: &str) -> Result<String, JsValue> {
+        self.objects
+            .closure(name)
+            .map(|objects| crate::registry::closure_text(&objects))
+            .map_err(|message| JsValue::from_str(&message))
     }
 
     /// Number of files parsed when this project was loaded.
@@ -79,6 +88,9 @@ fn load_project(sources_json: &str) -> Result<Project, String> {
         return Err("Project requires at least one source file".into());
     }
     let source_count = u32::try_from(sources.len()).map_err(|_| "Too many project sources")?;
+    let mut objects_registry = crate::registry::ObjectRegistry::new();
+    objects_registry
+        .supply_files(sources.iter().map(|s| (std::path::PathBuf::from(&s.path), s.text.clone())));
     let mut files = Vec::new();
     let mut palettes: HashMap<String, Vec<Palette>> = HashMap::new();
     for source in sources {
@@ -86,6 +98,7 @@ fn load_project(sources_json: &str) -> Result<Project, String> {
         if palettes.contains_key(&path) {
             return Err(format!("Duplicate source path '{}'", path));
         }
+        objects_registry.load(&source.text, std::path::Path::new(&path))?;
         let parsed = parse_stream(Cursor::new(source.text));
         if !parsed.warnings.is_empty() {
             return Err(parsed
@@ -153,7 +166,11 @@ fn load_project(sources_json: &str) -> Result<Project, String> {
             objects.push(object);
         }
     }
-    Ok(Project { scene: prepare_scene(objects, Vec::new()), source_count })
+    Ok(Project {
+        scene: prepare_scene(objects, Vec::new()),
+        source_count,
+        objects: objects_registry,
+    })
 }
 
 #[cfg(test)]
@@ -163,6 +180,21 @@ mod tests {
     const SHARED: &str = r##"{type:"palette",name:"p",colors:{x:"#ff0000"}}
 {type:"sprite",name:"dot",size:[2,2],palette:"p",regions:{x:{points:[[0,0]]}}}"##;
     const FIGURE: &str = r#"{type:"composition",name:"figure",size:[2,2],cell_size:[2,2],sprites:{D:"dot"},layers:[{map:["D"]}]}"#;
+
+    #[test]
+    fn closure_keeps_all_edges_and_included_comments() {
+        let scene = include_str!("../../tests/fixtures/extract/scene.pxl");
+        let colors = include_str!("../../tests/fixtures/extract/colors.pxl");
+        let sources = serde_json::json!([{"path":"scene.pxl","text":scene},{"path":"colors.pxl","text":colors}]).to_string();
+        let project = load_project(&sources).unwrap();
+        let extracted = project.closure("reel").unwrap();
+        assert_eq!(extracted, include_str!("../../tests/fixtures/extract/expected.pxl"));
+        let original = project.render("scene");
+        let actual = super::super::render_named_to_rgba(&extracted, "scene");
+        assert_eq!(actual.pixels(), original.pixels());
+        let single = super::super::closure(&extracted, "reel").unwrap();
+        assert_eq!(single, extracted);
+    }
 
     #[test]
     fn shared_project_matches_concatenated_source_and_reuses_parsed_scene() {

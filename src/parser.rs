@@ -20,6 +20,17 @@ pub struct ParseError {
 pub struct ParseResult {
     pub objects: Vec<TtpObject>,
     pub warnings: Vec<Warning>,
+    /// Original object text and directly preceding comments, aligned with `objects`.
+    pub sources: Vec<ObjectSource>,
+}
+
+/// Source retained by the streaming parser for lossless extraction.
+#[derive(Debug, Clone, Default)]
+pub struct ObjectSource {
+    /// Comments directly above the object, including newlines.
+    pub comments: String,
+    /// Original object text, without the preceding comments.
+    pub text: String,
 }
 
 /// Parse a single JSON5 string into a TtpObject.
@@ -67,12 +78,16 @@ pub fn parse_stream<R: Read>(reader: R) -> ParseResult {
     let mut brace_depth = 0;
     let mut bracket_depth = 0;
     let mut in_string = false;
+    let mut quote = '"';
+    let mut comments = String::new();
+    let mut leading_block = false;
     let mut escape_next = false;
     let mut in_multi_line_comment = false;
 
     while let Some(Ok(line)) = lines.next() {
         // Skip empty lines when not accumulating
-        if accumulator.is_empty() && line.trim().is_empty() {
+        if accumulator.is_empty() && line.trim().is_empty() && !leading_block {
+            comments.clear();
             current_line += 1;
             continue;
         }
@@ -80,7 +95,11 @@ pub fn parse_stream<R: Read>(reader: R) -> ParseResult {
         // Skip standalone comment lines when not accumulating
         if accumulator.is_empty() {
             let trimmed = line.trim();
-            if trimmed.starts_with("//") || trimmed.starts_with("/*") {
+            if leading_block || trimmed.starts_with("//") || trimmed.starts_with("/*") {
+                leading_block =
+                    (leading_block || trimmed.starts_with("/*")) && !trimmed.contains("*/");
+                comments.push_str(&line);
+                comments.push('\n');
                 current_line += 1;
                 continue;
             }
@@ -139,8 +158,11 @@ pub fn parse_stream<R: Read>(reader: R) -> ParseResult {
 
             match ch {
                 '\\' if in_string => escape_next = true,
-                '"' if !in_string => in_string = true,
-                '"' if in_string => in_string = false,
+                '\'' | '"' if !in_string => {
+                    in_string = true;
+                    quote = ch;
+                }
+                ch if in_string && ch == quote => in_string = false,
                 '{' if !in_string => brace_depth += 1,
                 '}' if !in_string => brace_depth -= 1,
                 '[' if !in_string => bracket_depth += 1,
@@ -152,7 +174,13 @@ pub fn parse_stream<R: Read>(reader: R) -> ParseResult {
         // Try to parse when braces are balanced
         if brace_depth == 0 && bracket_depth == 0 && !accumulator.trim().is_empty() {
             match json5::from_str::<TtpObject>(&accumulator) {
-                Ok(obj) => result.objects.push(obj),
+                Ok(obj) => {
+                    result.objects.push(obj);
+                    result.sources.push(ObjectSource {
+                        comments: std::mem::take(&mut comments),
+                        text: accumulator.clone(),
+                    });
+                }
                 Err(e) => {
                     result.warnings.push(object_parse_warning(&accumulator, e, start_line));
                     // This balanced object has a known boundary. Report its
@@ -161,6 +189,7 @@ pub fn parse_stream<R: Read>(reader: R) -> ParseResult {
             }
 
             accumulator.clear();
+            comments.clear();
             start_line = current_line + 1;
             in_string = false;
             escape_next = false;
@@ -169,10 +198,22 @@ pub fn parse_stream<R: Read>(reader: R) -> ParseResult {
         current_line += 1;
     }
 
+    if leading_block {
+        result
+            .warnings
+            .push(Warning { message: "Unterminated block comment".into(), line: current_line });
+    }
+
     // Handle any remaining accumulated content
     if !accumulator.trim().is_empty() {
         match json5::from_str::<TtpObject>(&accumulator) {
-            Ok(obj) => result.objects.push(obj),
+            Ok(obj) => {
+                result.objects.push(obj);
+                result.sources.push(ObjectSource {
+                    comments: std::mem::take(&mut comments),
+                    text: accumulator.clone(),
+                });
+            }
             Err(e) => {
                 result.warnings.push(object_parse_warning(&accumulator, e, start_line));
             }

@@ -1,0 +1,22 @@
+// Unrelated objects must not leak into extracts.
+{type:"palette",name:"unused",colors:{x:"#000000"}}
+// Scene comes first in the input, last in the extract.
+{type:"composition",name:"scene",base:"nested",size:[2,1],sprites:{},layers:[{sprite:"right",x:1}]}
+// Nested positioned layer.
+{type:"composition",name:"nested",size:[2,1],sprites:{},layers:[{sprite:"pair"}]}
+// Grid sprite map, with a diamond through left and right.
+{type:"composition",name:"pair",size:[2,1],sprites:{L:"left",R:"right"},layers:[{map:["LR"]}]}
+// Source edge.
+{type:"sprite",name:"left",source:"dot"}
+// Variant base edge.
+{type:"variant",name:"right",base:"dot",palette:{}}
+// Included palette edge.
+{type:"sprite",name:"dot",size:[1,1],palette:"@include:colors.pxl#red",regions:{x:{points:[[0,0]],z:0}}}
+// Named palette edge.
+{type:"sprite",name:"blue_dot",size:[1,1],palette:"blue",regions:{x:{points:[[0,0]],z:0}}}
+// Local colors.
+{type:"palette",name:"blue",colors:{x:"#0000ff"}}
+// Animation frames can be compositions or sprites.
+{type:"animation",name:"walk",frames:["scene","blue_dot"],duration:100}
+// Animation source edge.
+{type:"animation",name:"reel",source:"walk"}

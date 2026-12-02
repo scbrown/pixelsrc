@@ -283,3 +283,16 @@ Polylines are open strokes, with the same joins, caps and clipping as open SVG
 paths. `stroke-width` maps to `thickness` (default 1); specifying both is an
 error. `pxl fmt` preserves object versus array shapes, polygon strings, and the
 `stroke-width` spelling, including inside compound shapes.
+
+## Extracting an object
+
+`pxl extract scene.pxl -c NAME > standalone.pxl` prints the named object and
+every dependency in load order, once each. It follows sprite palettes, source
+and inheritance, variant and composition bases, sprite maps, positioned/nested
+layers, and animation frames, keyframes and sources. Comments immediately above
+objects travel with them. Included palettes are embedded, so the result can be
+moved and rendered independently. Missing references and cycles are errors.
+
+Use `--json` for names and kinds in the same order. Python exposes
+`Registry.closure(name)` after loading source; WASM exposes `closure(text, name)`
+and `Project.closure(name)` for projects with supplied include files.

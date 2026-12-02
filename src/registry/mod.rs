@@ -10,6 +10,7 @@
 //!
 //! Most registries support lenient mode (warnings + fallback) and strict mode (errors).
 
+mod closure;
 mod composition;
 mod palette;
 mod renderable;
@@ -18,6 +19,7 @@ mod traits;
 mod transform;
 
 // Re-export all public items from submodules
+pub use closure::{closure_text, ClosureObject, ObjectRegistry};
 pub use composition::CompositionRegistry;
 pub use palette::{
     LenientResult, PaletteError, PaletteRegistry, PaletteSource, PaletteWarning, ResolvedPalette,

@@ -10,7 +10,7 @@ use pyo3::types::{PyBytes, PyDict};
 
 use crate::models::TtpObject;
 use crate::parser::parse_stream;
-use crate::registry::{PaletteRegistry, SpriteRegistry};
+use crate::registry::{closure_text, ObjectRegistry, PaletteRegistry, SpriteRegistry};
 
 use super::types::RenderResult;
 
@@ -38,6 +38,8 @@ use super::types::RenderResult;
 pub struct PyRegistry {
     palette_registry: PaletteRegistry,
     sprite_registry: SpriteRegistry,
+    objects: ObjectRegistry,
+    closure_errors: Vec<String>,
 }
 
 #[pymethods]
@@ -45,7 +47,12 @@ impl PyRegistry {
     /// Create a new empty registry.
     #[new]
     fn new() -> Self {
-        Self { palette_registry: PaletteRegistry::new(), sprite_registry: SpriteRegistry::new() }
+        Self {
+            palette_registry: PaletteRegistry::new(),
+            sprite_registry: SpriteRegistry::new(),
+            objects: ObjectRegistry::new(),
+            closure_errors: Vec::new(),
+        }
     }
 
     /// Load PXL/JSONL content from a string into the registry.
@@ -53,21 +60,10 @@ impl PyRegistry {
     /// Palettes and sprites are accumulated — calling `load` multiple times
     /// adds to the existing registry contents.
     fn load(&mut self, pxl: &str) {
-        let parse_result = parse_stream(Cursor::new(pxl));
-        for obj in parse_result.objects {
-            match obj {
-                TtpObject::Palette(p) => {
-                    self.palette_registry.register(p);
-                }
-                TtpObject::Sprite(s) => {
-                    self.sprite_registry.register_sprite(s);
-                }
-                TtpObject::Variant(v) => {
-                    self.sprite_registry.register_variant(v);
-                }
-                _ => {}
-            }
+        if let Err(error) = self.objects.load(pxl, std::path::Path::new("memory.pxl")) {
+            self.closure_errors.push(error);
         }
+        self.load_renderables(pxl);
     }
 
     /// Load PXL/JSONL content from a file path into the registry.
@@ -76,8 +72,23 @@ impl PyRegistry {
     fn load_file(&mut self, path: &str) -> PyResult<()> {
         let content = std::fs::read_to_string(path)
             .map_err(|e| pyo3::exceptions::PyOSError::new_err(format!("{}", e)))?;
-        self.load(&content);
+        self.objects
+            .load(&content, std::path::Path::new(path))
+            .map_err(pyo3::exceptions::PyValueError::new_err)?;
+        self.load_renderables(&content);
         Ok(())
+    }
+
+    /// Extract a named object and all dependencies as standalone PXL text.
+    /// Raises ValueError for malformed input, missing dependencies or cycles.
+    fn closure(&self, name: &str) -> PyResult<String> {
+        if !self.closure_errors.is_empty() {
+            return Err(pyo3::exceptions::PyValueError::new_err(self.closure_errors.join("; ")));
+        }
+        self.objects
+            .closure(name)
+            .map(|objects| closure_text(&objects))
+            .map_err(pyo3::exceptions::PyValueError::new_err)
     }
 
     /// Return a sorted list of sprite names in the registry.
@@ -183,6 +194,26 @@ impl PyRegistry {
         }
 
         Ok(dict)
+    }
+}
+
+impl PyRegistry {
+    fn load_renderables(&mut self, pxl: &str) {
+        let parse_result = parse_stream(Cursor::new(pxl));
+        for obj in parse_result.objects {
+            match obj {
+                TtpObject::Palette(p) => {
+                    self.palette_registry.register(p);
+                }
+                TtpObject::Sprite(s) => {
+                    self.sprite_registry.register_sprite(s);
+                }
+                TtpObject::Variant(v) => {
+                    self.sprite_registry.register_variant(v);
+                }
+                _ => {}
+            }
+        }
     }
 }
 

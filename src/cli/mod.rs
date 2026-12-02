@@ -7,6 +7,7 @@ mod agent;
 mod build;
 mod draw;
 mod explain;
+mod extract;
 mod import;
 mod info;
 mod install;
@@ -69,6 +70,17 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
+    /// Extract a named object with all dependencies as a standalone document
+    Extract {
+        /// Input Pixelsrc file
+        input: PathBuf,
+        /// Name of any object (sprite, composition, animation, palette, ...)
+        #[arg(short = 'c', long = "name")]
+        name: String,
+        /// Print names and kinds only, in dependency order
+        #[arg(long)]
+        json: bool,
+    },
     /// Render sprites from a Pixelsrc file to PNG
     Render {
         /// Input files or directories (.pxl or .jsonl), loaded in argument order
@@ -605,6 +617,7 @@ pub fn run() -> ExitCode {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Extract { input, name, json } => extract::run_extract(&input, &name, json),
         Commands::Render {
             input,
             output,

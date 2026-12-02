@@ -9,6 +9,7 @@ The `pxl` command-line interface provides tools for working with Pixelsrc files.
 | [render](render.md) | Render sprites to PNG, GIF, or atlas formats |
 | [import](import.md) | Convert PNG images to Pixelsrc format |
 | [validate](validate.md) | Check files for errors and common mistakes |
+| [extract](extract.md) | Extract an object and its dependency closure |
 | [fmt](fmt.md) | Format files for consistent style |
 | [build](build.md) | Build all assets according to `pxl.toml` |
 
