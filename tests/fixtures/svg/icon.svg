@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 24">
+  <rect id="background" width="32" height="24" fill="white"/>
+  <g transform="translate(2 2)"><g transform="scale(1)">
+    <rect id="red" width="5" height="4" fill="red"/>
+    <circle class="blue accent" cx="10" cy="3" r="2" style="fill:blue"/>
+    <ellipse id="green" cx="18" cy="3" rx="3" ry="2" fill="lime"/>
+    <polygon points="0,8 5,8 3,12" fill="orange"/>
+    <polyline id="open" points="8,8 10,12 12,8" fill="none" stroke="purple" stroke-width="2"/>
+    <line id="edge" x1="16" y1="8" x2="22" y2="12" stroke="black"/>
+    <path id="curve" d="M0 16 Q4 12 8 16 T16 16 L16 19 H0 Z" fill="cyan"/>
+    <rect x="24" y="12" width="2" height="2" fill="red" transform="rotate(90 25 13)"/>
+    <path d="M20 16 h4 v3 h-4 Z" fill="blue" transform="matrix(1 0 0 1 1 0)"/>
+  </g></g>
+  <linearGradient id="gradient"/><radialGradient/><text id="label">Hello</text>
+  <filter id="blur"/><mask id="mask"/><clipPath id="clip"/>
+  <use id="reuse"/><image id="bitmap"/><style>.x {fill:red}</style><unknown id="mystery"/>
+</svg>

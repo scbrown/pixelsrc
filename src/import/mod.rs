@@ -10,6 +10,7 @@ mod analysis;
 mod color_quantization;
 mod detection;
 mod structured_regions;
+pub mod svg;
 
 use image::GenericImageView;
 use std::collections::{HashMap, HashSet};
