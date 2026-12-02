@@ -1,333 +1,354 @@
-//! SVG-lite path parser for basic path commands
+//! SVG path parsing and deterministic flattening onto the pixel grid.
 //!
-//! Supports a subset of SVG path syntax:
-//! - M (moveto)
-//! - L (lineto)
-//! - H (horizontal lineto)
-//! - V (vertical lineto)
-//! - Z (closepath)
-//!
-//! Each command supports both absolute (uppercase) and relative (lowercase) variants.
+//! All SVG path commands are supported. Curves and arcs are flattened with a
+//! tolerance of 0.25 pixel before integer rasterization.
 
+use kurbo::{flatten, Arc, BezPath, PathEl, Point, SvgArc, Vec2};
 use thiserror::Error;
 
-/// Error type for path parsing failures
+/// Error type for path parsing failures.
 #[derive(Debug, Clone, PartialEq, Error)]
 #[non_exhaustive]
 pub enum PathError {
-    /// Path string is empty
+    /// Path string is empty.
     #[error("empty path string")]
     Empty,
-    /// Unknown command character
+    /// Unknown command character.
     #[error("unknown command '{0}'")]
     UnknownCommand(char),
-    /// Not enough coordinates for command
+    /// Not enough coordinates for command.
     #[error("not enough coordinates for command '{0}'")]
     NotEnoughCoordinates(char),
-    /// Invalid number format
+    /// Invalid number format.
     #[error("invalid number '{0}': {1}")]
     InvalidNumber(String, String),
-    /// Missing initial moveto command
+    /// Missing initial moveto command.
     #[error("path must start with M or m command")]
     MissingMoveto,
+    /// Malformed SVG syntax, including its parser cause.
+    #[error("invalid SVG path: {0}")]
+    InvalidSvg(String),
 }
 
-/// Parse an SVG-lite path string into polygon vertices.
-///
-/// # Supported Commands
-///
-/// - `M x,y` - Move to absolute position
-/// - `m dx,dy` - Move to relative position
-/// - `L x,y` - Line to absolute position
-/// - `l dx,dy` - Line to relative position
-/// - `H x` - Horizontal line to absolute x
-/// - `h dx` - Horizontal line to relative x
-/// - `V y` - Vertical line to absolute y
-/// - `v dy` - Vertical line to relative y
-/// - `Z` or `z` - Close path (line back to start)
-///
-/// # Examples
-///
-/// ```
-/// use pixelsrc::path::parse_path;
-///
-/// // Rectangle
-/// let vertices = parse_path("M0,0 L5,0 L5,5 L0,5 Z").unwrap();
-/// assert_eq!(vertices, vec![[0.0, 0.0], [5.0, 0.0], [5.0, 5.0], [0.0, 5.0]]);
-///
-/// // Triangle with relative coordinates
-/// let vertices = parse_path("M0,0 l10,0 l-5,10 Z").unwrap();
-/// assert_eq!(vertices, vec![[0.0, 0.0], [10.0, 0.0], [5.0, 10.0]]);
-/// ```
+/// A flattened SVG subpath, kept separate from subsequent moveto commands.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Subpath {
+    /// Vertices in path order, without an extra closing vertex.
+    pub vertices: Vec<[f32; 2]>,
+    /// Whether this subpath ends with an explicit close command.
+    pub closed: bool,
+}
+
+/// Parse all SVG commands and flatten curves with a 0.25-pixel tolerance.
 ///
 /// # Errors
-///
-/// Returns `PathError` if the path is invalid or malformed.
-pub fn parse_path(path: &str) -> Result<Vec<[f32; 2]>, PathError> {
+/// Returns a parser cause for malformed paths and non-finite coordinates.
+pub fn parse_subpaths(path: &str) -> Result<Vec<Subpath>, PathError> {
     let path = path.trim();
     if path.is_empty() {
         return Err(PathError::Empty);
     }
-
-    let mut vertices = Vec::new();
-    let mut current_pos = [0.0, 0.0];
-    let mut start_pos = [0.0, 0.0];
-    let mut tokens = tokenize_path(path);
-    let mut has_moveto = false;
-
-    while !tokens.is_empty() {
-        let cmd = tokens.remove(0);
-
-        // First command must be M or m
-        if !has_moveto && cmd != "M" && cmd != "m" {
-            return Err(PathError::MissingMoveto);
+    if !path.starts_with(['M', 'm']) {
+        return Err(PathError::MissingMoveto);
+    }
+    for c in path.chars().filter(|c| c.is_ascii_alphabetic()) {
+        if !"MmLlHhVvCcSsQqTtAaZzeE".contains(c) {
+            return Err(PathError::UnknownCommand(c));
         }
-
-        match cmd.as_str() {
-            "M" => {
-                // Absolute moveto
-                let (x, y) = parse_coordinate_pair(&mut tokens, &cmd)?;
-                current_pos = [x, y];
-                start_pos = current_pos;
-                vertices.push(current_pos);
-                has_moveto = true;
+    }
+    let bez = parse_svg(path)?;
+    if !bez.is_finite() {
+        return Err(PathError::InvalidSvg("coordinates must be finite".into()));
+    }
+    let mut result = Vec::<Subpath>::new();
+    flatten(bez.iter(), 0.25, |el| match el {
+        PathEl::MoveTo(p) => {
+            result.push(Subpath { vertices: vec![[p.x as f32, p.y as f32]], closed: false })
+        }
+        PathEl::LineTo(p) => {
+            if let Some(last) = result.last_mut() {
+                last.vertices.push([p.x as f32, p.y as f32]);
             }
-            "m" => {
-                // Relative moveto
-                let (dx, dy) = parse_coordinate_pair(&mut tokens, &cmd)?;
-                if has_moveto {
-                    current_pos[0] += dx;
-                    current_pos[1] += dy;
+        }
+        PathEl::ClosePath => {
+            if let Some(last) = result.last_mut() {
+                last.closed = true;
+            }
+        }
+        _ => unreachable!("flatten produces only straight segments"),
+    });
+    if result.iter().flat_map(|s| &s.vertices).flatten().any(|v| !v.is_finite()) {
+        return Err(PathError::InvalidSvg("coordinates exceed the pixel range".into()));
+    }
+    Ok(result)
+}
+
+// Keep syntax strict here: a geometry library's best-effort SVG reader may
+// ignore trailing junk or reflect controls across different curve families.
+struct Reader<'a> {
+    text: &'a str,
+    pos: usize,
+    allow_comma: bool,
+}
+impl Reader<'_> {
+    fn whitespace(&mut self) {
+        while self.text.as_bytes().get(self.pos).is_some_and(u8::is_ascii_whitespace) {
+            self.pos += 1;
+        }
+    }
+    fn number(&mut self, flag: bool) -> Result<f64, PathError> {
+        self.whitespace();
+        if self.text.as_bytes().get(self.pos) == Some(&b',') {
+            if !self.allow_comma {
+                return Err(PathError::InvalidSvg("unexpected comma".into()));
+            }
+            self.pos += 1;
+            self.whitespace();
+        }
+        self.allow_comma = true;
+        let start = self.pos;
+        let bytes = self.text.as_bytes();
+        if flag {
+            match bytes.get(self.pos) {
+                Some(b'0' | b'1') => {
+                    self.pos += 1;
+                }
+                _ => return Err(PathError::InvalidSvg("arc flag must be 0 or 1".into())),
+            }
+        } else {
+            if matches!(bytes.get(self.pos), Some(b'+' | b'-')) {
+                self.pos += 1;
+            }
+            let mut digits = 0;
+            while bytes.get(self.pos).is_some_and(u8::is_ascii_digit) {
+                self.pos += 1;
+                digits += 1;
+            }
+            if bytes.get(self.pos) == Some(&b'.') {
+                self.pos += 1;
+                while bytes.get(self.pos).is_some_and(u8::is_ascii_digit) {
+                    self.pos += 1;
+                    digits += 1;
+                }
+            }
+            if digits == 0 {
+                return Err(PathError::InvalidSvg(format!("expected number at byte {}", start)));
+            }
+            if matches!(bytes.get(self.pos), Some(b'e' | b'E')) {
+                self.pos += 1;
+                if matches!(bytes.get(self.pos), Some(b'+' | b'-')) {
+                    self.pos += 1;
+                }
+                let exponent = self.pos;
+                while bytes.get(self.pos).is_some_and(u8::is_ascii_digit) {
+                    self.pos += 1;
+                }
+                if self.pos == exponent {
+                    return Err(PathError::InvalidSvg("missing exponent digits".into()));
+                }
+            }
+        }
+        let token = &self.text[start..self.pos];
+        let value: f64 = token.parse().map_err(|e: std::num::ParseFloatError| {
+            PathError::InvalidNumber(token.into(), e.to_string())
+        })?;
+        if !value.is_finite() {
+            return Err(PathError::InvalidSvg("coordinates must be finite".into()));
+        }
+        Ok(value)
+    }
+    fn point(&mut self, relative: bool, current: Point) -> Result<Point, PathError> {
+        let point = Point::new(self.number(false)?, self.number(false)?);
+        Ok(if relative { point + current.to_vec2() } else { point })
+    }
+}
+
+fn parse_svg(text: &str) -> Result<BezPath, PathError> {
+    let mut reader = Reader { text, pos: 0, allow_comma: false };
+    let mut path = BezPath::new();
+    let mut current = Point::ORIGIN;
+    let mut start = current;
+    let mut command = 'M';
+    let mut previous = 'M';
+    let mut cubic = None;
+    let mut quadratic = None;
+    loop {
+        reader.whitespace();
+        let Some(&next) = text.as_bytes().get(reader.pos) else {
+            break;
+        };
+        if next.is_ascii_alphabetic() {
+            command = next as char;
+            reader.pos += 1;
+            reader.allow_comma = false;
+        } else if command == 'Z' || command == 'z' {
+            return Err(PathError::InvalidSvg(
+                "coordinates after closepath require a command".into(),
+            ));
+        }
+        let relative = command.is_ascii_lowercase();
+        let upper = command.to_ascii_uppercase();
+        let origin = current;
+        match upper {
+            'M' => {
+                current = reader.point(relative, current)?;
+                path.move_to(current);
+                start = current;
+            }
+            'L' => {
+                current = reader.point(relative, current)?;
+                path.line_to(current);
+            }
+            'H' => {
+                current.x = reader.number(false)? + if relative { current.x } else { 0.0 };
+                path.line_to(current);
+            }
+            'V' => {
+                current.y = reader.number(false)? + if relative { current.y } else { 0.0 };
+                path.line_to(current);
+            }
+            'C' | 'S' => {
+                let p1 = if upper == 'C' {
+                    reader.point(relative, origin)?
+                } else if matches!(previous, 'C' | 'S') {
+                    origin + (origin - cubic.unwrap_or(origin))
                 } else {
-                    // First moveto is treated as absolute
-                    current_pos = [dx, dy];
-                }
-                start_pos = current_pos;
-                vertices.push(current_pos);
-                has_moveto = true;
+                    origin
+                };
+                let p2 = reader.point(relative, origin)?;
+                current = reader.point(relative, origin)?;
+                path.curve_to(p1, p2, current);
+                cubic = Some(p2);
             }
-            "L" => {
-                // Absolute lineto
-                let (x, y) = parse_coordinate_pair(&mut tokens, &cmd)?;
-                current_pos = [x, y];
-                vertices.push(current_pos);
+            'Q' | 'T' => {
+                let p1 = if upper == 'Q' {
+                    reader.point(relative, origin)?
+                } else if matches!(previous, 'Q' | 'T') {
+                    origin + (origin - quadratic.unwrap_or(origin))
+                } else {
+                    origin
+                };
+                current = reader.point(relative, origin)?;
+                path.quad_to(p1, current);
+                quadratic = Some(p1);
             }
-            "l" => {
-                // Relative lineto
-                let (dx, dy) = parse_coordinate_pair(&mut tokens, &cmd)?;
-                current_pos[0] += dx;
-                current_pos[1] += dy;
-                vertices.push(current_pos);
-            }
-            "H" => {
-                // Absolute horizontal
-                let x = parse_single_coordinate(&mut tokens, &cmd)?;
-                current_pos[0] = x;
-                vertices.push(current_pos);
-            }
-            "h" => {
-                // Relative horizontal
-                let dx = parse_single_coordinate(&mut tokens, &cmd)?;
-                current_pos[0] += dx;
-                vertices.push(current_pos);
-            }
-            "V" => {
-                // Absolute vertical
-                let y = parse_single_coordinate(&mut tokens, &cmd)?;
-                current_pos[1] = y;
-                vertices.push(current_pos);
-            }
-            "v" => {
-                // Relative vertical
-                let dy = parse_single_coordinate(&mut tokens, &cmd)?;
-                current_pos[1] += dy;
-                vertices.push(current_pos);
-            }
-            "Z" | "z" => {
-                // Close path - no coordinates needed
-                // Don't add start_pos again if we're already there
-                if current_pos != start_pos {
-                    current_pos = start_pos;
-                    // Z doesn't add a vertex, it just closes to start
+            'A' => {
+                let radii = Vec2::new(reader.number(false)?.abs(), reader.number(false)?.abs());
+                let rotation = reader.number(false)?.to_radians();
+                let large_arc = reader.number(true)? != 0.0;
+                let sweep = reader.number(true)? != 0.0;
+                current = reader.point(relative, origin)?;
+                if origin != current {
+                    let svg = SvgArc {
+                        from: origin,
+                        to: current,
+                        radii,
+                        x_rotation: rotation,
+                        large_arc,
+                        sweep,
+                    };
+                    if let Some(arc) = Arc::from_svg_arc(&svg) {
+                        // Reserve 0.05 pixel for arc-to-cubic approximation.
+                        arc.to_cubic_beziers(0.05, |p1, p2, p3| path.curve_to(p1, p2, p3));
+                    } else {
+                        path.line_to(current);
+                    }
                 }
             }
-            _ => {
-                return Err(PathError::UnknownCommand(cmd.chars().next().unwrap_or('?')));
+            'Z' => {
+                path.close_path();
+                current = start;
+            }
+            _ => return Err(PathError::UnknownCommand(command)),
+        }
+        previous = upper;
+        if upper == 'M' {
+            command = if relative { 'l' } else { 'L' };
+        }
+    }
+    Ok(path)
+}
+
+/// Parse an SVG path into flattened vertices.
+///
+/// This compatibility API concatenates subpaths. Rendering uses
+/// [`parse_subpaths`] to avoid connecting independent shapes.
+///
+/// # Errors
+/// Returns [`PathError`] with the cause for invalid SVG syntax.
+pub fn parse_path(path: &str) -> Result<Vec<[f32; 2]>, PathError> {
+    Ok(parse_subpaths(path)?.into_iter().flat_map(|s| s.vertices).collect())
+}
+
+/// Rasterize closed contours with a winding rule and open contours as strokes.
+/// Output is clipped to the canvas. Integer vertex conversion matches polygons.
+pub fn rasterize_subpaths(
+    paths: &[Subpath],
+    evenodd: bool,
+    thickness: u32,
+    width: i32,
+    height: i32,
+) -> std::collections::HashSet<(i32, i32)> {
+    let mut pixels = std::collections::HashSet::new();
+    let closed: Vec<Vec<(i32, i32)>> = paths
+        .iter()
+        .filter(|p| p.closed)
+        .map(|p| p.vertices.iter().map(|v| (v[0] as i32, v[1] as i32)).collect())
+        .collect();
+    // Evaluate each contour independently; never create edges between movetos.
+    // Inclusive boundaries preserve the existing pixel-art polygon convention.
+    for y in 0..height {
+        for x in 0..width {
+            let mut winding = 0i64;
+            let mut boundary = false;
+            for contour in &closed {
+                if contour.len() < 3 {
+                    continue;
+                }
+                for i in 0..contour.len() {
+                    let (ax, ay) = contour[i];
+                    let (bx, by) = contour[(i + 1) % contour.len()];
+                    let cross = (f64::from(bx) - f64::from(ax)) * (f64::from(y) - f64::from(ay))
+                        - (f64::from(by) - f64::from(ay)) * (f64::from(x) - f64::from(ax));
+                    boundary |= cross == 0.0
+                        && x >= ax.min(bx)
+                        && x <= ax.max(bx)
+                        && y >= ay.min(by)
+                        && y <= ay.max(by);
+                    if ay <= y && by > y && cross > 0.0 {
+                        winding += 1;
+                    }
+                    if ay > y && by <= y && cross < 0.0 {
+                        winding -= 1;
+                    }
+                }
+            }
+            if boundary || if evenodd { winding % 2 != 0 } else { winding != 0 } {
+                pixels.insert((x, y));
             }
         }
     }
-
-    Ok(vertices)
-}
-
-/// Tokenize a path string into command and number tokens
-fn tokenize_path(path: &str) -> Vec<String> {
-    let mut tokens = Vec::new();
-    let mut current = String::new();
-
-    for ch in path.chars() {
-        match ch {
-            // Command characters
-            'M' | 'm' | 'L' | 'l' | 'H' | 'h' | 'V' | 'v' | 'Z' | 'z' => {
-                if !current.is_empty() {
-                    tokens.push(current.clone());
-                    current.clear();
+    for path in paths.iter().filter(|p| !p.closed) {
+        for pair in path.vertices.windows(2) {
+            let start = (pair[0][0] as i32, pair[0][1] as i32);
+            let end = (pair[1][0] as i32, pair[1][1] as i32);
+            let low = -(i64::from(thickness) / 2);
+            let high = low + i64::from(thickness);
+            for (x, y) in crate::shapes::rasterize_line(start, end) {
+                for dx in low..high {
+                    for dy in low..high {
+                        let (x, y) = (i64::from(x) + dx, i64::from(y) + dy);
+                        if x >= 0 && y >= 0 && x < i64::from(width) && y < i64::from(height) {
+                            pixels.insert((x as i32, y as i32));
+                        }
+                    }
                 }
-                tokens.push(ch.to_string());
-            }
-            // Separators
-            ',' | ' ' | '\t' | '\n' | '\r' => {
-                if !current.is_empty() {
-                    tokens.push(current.clone());
-                    current.clear();
-                }
-            }
-            // Number characters (including negative sign and decimal point)
-            _ => {
-                current.push(ch);
             }
         }
     }
-
-    if !current.is_empty() {
-        tokens.push(current);
-    }
-
-    tokens
-}
-
-/// Parse a coordinate pair (x, y) from tokens
-fn parse_coordinate_pair(tokens: &mut Vec<String>, cmd: &str) -> Result<(f32, f32), PathError> {
-    if tokens.len() < 2 {
-        return Err(PathError::NotEnoughCoordinates(
-            cmd.chars().next().expect("cmd is a non-empty path command"),
-        ));
-    }
-
-    let x_str = tokens.remove(0);
-    let y_str = tokens.remove(0);
-
-    let x =
-        x_str.parse::<f32>().map_err(|e| PathError::InvalidNumber(x_str.clone(), e.to_string()))?;
-    let y =
-        y_str.parse::<f32>().map_err(|e| PathError::InvalidNumber(y_str.clone(), e.to_string()))?;
-
-    Ok((x, y))
-}
-
-/// Parse a single coordinate from tokens
-fn parse_single_coordinate(tokens: &mut Vec<String>, cmd: &str) -> Result<f32, PathError> {
-    if tokens.is_empty() {
-        return Err(PathError::NotEnoughCoordinates(
-            cmd.chars().next().expect("cmd is a non-empty path command"),
-        ));
-    }
-
-    let num_str = tokens.remove(0);
-    num_str.parse::<f32>().map_err(|e| PathError::InvalidNumber(num_str.clone(), e.to_string()))
+    pixels
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_parse_path_rectangle() {
-        let vertices = parse_path("M0,0 L5,0 L5,5 L0,5 Z").unwrap();
-        assert_eq!(vertices, vec![[0.0, 0.0], [5.0, 0.0], [5.0, 5.0], [0.0, 5.0]]);
-    }
-
-    #[test]
-    fn test_parse_path_triangle() {
-        let vertices = parse_path("M0,0 L10,0 L5,10 Z").unwrap();
-        assert_eq!(vertices, vec![[0.0, 0.0], [10.0, 0.0], [5.0, 10.0]]);
-    }
-
-    #[test]
-    fn test_parse_path_relative_lineto() {
-        let vertices = parse_path("M0,0 l10,0 l0,10 l-10,0 Z").unwrap();
-        assert_eq!(vertices, vec![[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 10.0]]);
-    }
-
-    #[test]
-    fn test_parse_path_horizontal_vertical() {
-        let vertices = parse_path("M0,0 H5 V5 H0 V0").unwrap();
-        assert_eq!(vertices, vec![[0.0, 0.0], [5.0, 0.0], [5.0, 5.0], [0.0, 5.0], [0.0, 0.0]]);
-    }
-
-    #[test]
-    fn test_parse_path_relative_horizontal_vertical() {
-        let vertices = parse_path("M0,0 h5 v5 h-5 v-5").unwrap();
-        assert_eq!(vertices, vec![[0.0, 0.0], [5.0, 0.0], [5.0, 5.0], [0.0, 5.0], [0.0, 0.0]]);
-    }
-
-    #[test]
-    fn test_parse_path_relative_moveto() {
-        let vertices = parse_path("M10,10 m5,5 L20,20").unwrap();
-        assert_eq!(vertices, vec![[10.0, 10.0], [15.0, 15.0], [20.0, 20.0]]);
-    }
-
-    #[test]
-    fn test_parse_path_first_moveto_relative_treated_absolute() {
-        let vertices = parse_path("m5,5 L10,10").unwrap();
-        assert_eq!(vertices, vec![[5.0, 5.0], [10.0, 10.0]]);
-    }
-
-    #[test]
-    fn test_parse_path_decimal_coordinates() {
-        let vertices = parse_path("M0.5,0.5 L5.5,0.5 L5.5,5.5 Z").unwrap();
-        assert_eq!(vertices, vec![[0.5, 0.5], [5.5, 0.5], [5.5, 5.5]]);
-    }
-
-    #[test]
-    fn test_parse_path_negative_coordinates() {
-        let vertices = parse_path("M0,0 L-5,0 L-5,-5 Z").unwrap();
-        assert_eq!(vertices, vec![[0.0, 0.0], [-5.0, 0.0], [-5.0, -5.0]]);
-    }
-
-    #[test]
-    fn test_parse_path_empty() {
-        let result = parse_path("");
-        assert!(matches!(result, Err(PathError::Empty)));
-    }
-
-    #[test]
-    fn test_parse_path_missing_moveto() {
-        let result = parse_path("L10,10");
-        assert!(matches!(result, Err(PathError::MissingMoveto)));
-    }
-
-    #[test]
-    fn test_parse_path_unknown_command() {
-        let result = parse_path("M0,0 Q10,10");
-        assert!(matches!(result, Err(PathError::UnknownCommand('Q'))));
-    }
-
-    #[test]
-    fn test_parse_path_not_enough_coordinates() {
-        let result = parse_path("M0,0 L5");
-        assert!(matches!(result, Err(PathError::NotEnoughCoordinates('L'))));
-    }
-
-    #[test]
-    fn test_parse_path_invalid_number() {
-        let result = parse_path("M0,0 Labc,5");
-        assert!(matches!(result, Err(PathError::InvalidNumber(_, _))));
-    }
-
-    #[test]
-    fn test_parse_path_whitespace_variations() {
-        // Test various whitespace formats
-        let v1 = parse_path("M0,0 L5,0 L5,5 Z").unwrap();
-        let v2 = parse_path("M0 0 L5 0 L5 5 Z").unwrap();
-        let v3 = parse_path("M 0 , 0 L 5 , 0 L 5 , 5 Z").unwrap();
-        assert_eq!(v1, v2);
-        assert_eq!(v1, v3);
-    }
-
-    #[test]
-    fn test_parse_path_lowercase_z() {
-        let vertices = parse_path("M0,0 L5,0 L5,5 z").unwrap();
-        assert_eq!(vertices, vec![[0.0, 0.0], [5.0, 0.0], [5.0, 5.0]]);
-    }
-}
+#[path = "path_tests.rs"]
+mod tests;
