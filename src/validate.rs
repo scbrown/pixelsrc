@@ -1019,7 +1019,7 @@ impl Validator {
                                     line_number,
                                     IssueType::InvalidPath,
                                     format!(
-                                        "Region {} has invalid path: {}. Supported commands: M/m, L/l, H/h, V/v, C/c, S/s, Q/q, T/t, A/a, Z/z",
+                                        "Region {} has invalid path: {}. Supported commands: M/m, L/l, H/h, V/v, Z/z",
                                         token, error,
                                     ),
                                 )

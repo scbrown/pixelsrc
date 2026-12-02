@@ -210,7 +210,7 @@ Regions define shapes using geometric primitives.
 | `ellipse` | `[cx, cy, rx, ry]` | Filled ellipse |
 | `circle` | `[cx, cy, r]` | Filled circle |
 | `polygon` | `[[x, y], ...]` | Filled polygon |
-| `path` | `"M x,y L x,y ..."` | SVG path (M, L, H, V, C, S, Q, T, A, Z) |
+| `path` | `"M x,y L x,y ..."` | SVG-lite path (M, L, H, V, Z) |
 | `fill` | `"inside(token)"` | Flood fill inside boundary |
 
 #### Modifiers

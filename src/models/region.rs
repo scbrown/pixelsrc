@@ -28,17 +28,6 @@ pub enum RegionSeed {
     Fill([i32; 2]),
 }
 
-/// Winding rule for closed SVG path subpaths.
-#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
-#[serde(rename_all = "lowercase")]
-pub enum FillRule {
-    /// Fill where the signed winding count is nonzero (SVG default).
-    #[default]
-    Nonzero,
-    /// Fill where the crossing count is odd.
-    Evenodd,
-}
-
 /// Region definition for structured sprites (Format v2).
 ///
 /// Defines a single region (token) using shape primitives, compound operations,
@@ -93,13 +82,9 @@ pub struct RegionDef {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub polygon: Option<Vec<[u32; 2]>>,
 
-    /// SVG path syntax, including curves, arcs and independent subpaths.
+    /// SVG-lite path syntax (M, L, H, V, Z commands only)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub path: Option<String>,
-
-    /// Fill rule for closed path subpaths (default: nonzero).
-    #[serde(default, rename = "fill-rule", skip_serializing_if = "is_nonzero")]
-    pub fill_rule: FillRule,
 
     /// Flood fill inside a boundary: "inside(token_name)"
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -258,8 +243,4 @@ impl RegionDef {
         }
         None
     }
-}
-
-fn is_nonzero(rule: &FillRule) -> bool {
-    *rule == FillRule::Nonzero
 }
