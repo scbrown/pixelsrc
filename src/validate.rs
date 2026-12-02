@@ -1039,7 +1039,12 @@ impl Validator {
                             ));
                         }
                         if !matches!(region.connectivity.unwrap_or(8), 4 | 8)
-                            || region.to.is_some_and(|to| to < region.from.unwrap_or(0))
+                            || region.to.is_some_and(|to| {
+                                to < region
+                                    .from
+                                    .as_ref()
+                                    .map_or(0, crate::models::RegionFrom::depth)
+                            })
                         {
                             self.issues.push(ValidationIssue::error(
                                 line_number,

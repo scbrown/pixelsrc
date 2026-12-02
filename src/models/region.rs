@@ -28,6 +28,26 @@ pub enum RegionSeed {
     Fill([i32; 2]),
 }
 
+/// Source of a derived region, or the numeric lower depth of an inset.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum RegionFrom {
+    /// Earlier named region to resample.
+    Region(String),
+    /// Inclusive inset boundary depth.
+    Depth(u32),
+}
+
+impl RegionFrom {
+    /// Numeric inset depth, defaulting to zero for a named source.
+    pub fn depth(&self) -> u32 {
+        match self {
+            Self::Depth(n) => *n,
+            Self::Region(_) => 0,
+        }
+    }
+}
+
 /// Winding rule for closed SVG path subpaths.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -39,6 +59,22 @@ pub enum FillRule {
     Evenodd,
 }
 
+// Keep the public array-based API and the serde helper in sync.
+macro_rules! region_model {
+    ($(#[$attr:meta])* pub struct RegionDef {
+        $($(#[doc = $doc:expr])* $(#[serde($($serde:tt)*)])* pub $field:ident: $ty:ty,)*
+    }) => {
+        $(#[$attr])*
+        #[derive(Debug, Clone, Default, PartialEq)]
+        pub struct RegionDef { $($(#[doc = $doc])* pub $field: $ty,)* }
+
+        #[derive(Serialize, Deserialize)]
+        #[serde(remote = "RegionDef")]
+        struct RegionSerde { $($(#[doc = $doc])* $(#[serde($($serde)*)])* pub $field: $ty,)* }
+    };
+}
+
+region_model! {
 /// Region definition for structured sprites (Format v2).
 ///
 /// Defines a single region (token) using shape primitives, compound operations,
@@ -54,8 +90,16 @@ pub enum FillRule {
 ///   }
 /// }
 /// ```
-#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+
 pub struct RegionDef {
+    /// Original SVG forms, retained for format-preserving serialization.
+    #[serde(skip)]
+    pub svg_forms: std::collections::BTreeMap<String, serde_json::Value>,
+
+    /// Open SVG polyline, stroked with `stroke-width` or `thickness`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub polyline: Option<Vec<[u32; 2]>>,
+
     // Shape primitives (exactly one, or compound)
     /// Individual pixels at specific coordinates: [[x, y], ...]
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -136,7 +180,7 @@ pub struct RegionDef {
     pub inset: Option<String>,
     /// Inclusive boundary depth (outermost pixel layer is zero).
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub from: Option<u32>,
+    pub from: Option<RegionFrom>,
     /// Exclusive boundary depth; omitted selects all deeper pixels.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub to: Option<u32>,
@@ -187,6 +231,10 @@ pub struct RegionDef {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub thickness: Option<u32>,
 
+    /// Fixed transform origin for derived regions (default [0, 0]).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub origin: Option<[f64; 2]>,
+
     // Transform modifiers
     /// Tile a shape: [count_x, count_y]
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -230,6 +278,8 @@ pub struct RegionDef {
     pub antialias: Option<RegionAAOverride>,
 }
 
+}
+
 impl RegionDef {
     /// Diagnose invalid annular geometry before integer conversion or allocation.
     pub fn annular_error(&self) -> Option<String> {
@@ -262,4 +312,127 @@ impl RegionDef {
 
 fn is_nonzero(rule: &FillRule) -> bool {
     *rule == FillRule::Nonzero
+}
+
+impl<'de> Deserialize<'de> for RegionDef {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let mut value = serde_json::Value::deserialize(deserializer)?;
+        let mut forms = std::collections::BTreeMap::new();
+        if let Some(map) = value.as_object_mut() {
+            for (shape, keys) in [
+                ("rect", &["x", "y", "width", "height"][..]),
+                ("circle", &["cx", "cy", "r"][..]),
+                ("ellipse", &["cx", "cy", "rx", "ry"][..]),
+            ] {
+                if let Some(serde_json::Value::Object(object)) = map.get(shape).cloned() {
+                    let mut accepted = keys.to_vec();
+                    if shape == "rect" {
+                        accepted.push("rx");
+                    }
+                    for key in object.keys() {
+                        if !accepted.contains(&key.as_str()) {
+                            return Err(D::Error::custom(format!(
+                                "unknown field `{key}` in {shape}; accepted names: {}",
+                                accepted.join(", ")
+                            )));
+                        }
+                    }
+                    let coordinates = keys
+                        .iter()
+                        .map(|key| {
+                            object.get(*key).cloned().ok_or_else(|| {
+                                D::Error::custom(format!("missing field `{key}` in {shape}"))
+                            })
+                        })
+                        .collect::<Result<Vec<_>, _>>()?;
+                    if let Some(rx) = object.get("rx").filter(|_| shape == "rect") {
+                        serde_json::from_value::<u32>(rx.clone()).map_err(D::Error::custom)?;
+                        map.entry("round").or_insert_with(|| rx.clone());
+                    }
+                    forms.insert(shape.into(), serde_json::Value::Object(object));
+                    map.insert(shape.into(), coordinates.into());
+                }
+            }
+            if let Some(serde_json::Value::String(points)) = map.get("polygon").cloned() {
+                let coordinates = parse_svg_points(&points).map_err(D::Error::custom)?;
+                forms.insert("polygon".into(), points.into());
+                map.insert(
+                    "polygon".into(),
+                    serde_json::to_value(coordinates).map_err(D::Error::custom)?,
+                );
+            }
+            if let Some(width) = map.remove("stroke-width") {
+                if map.contains_key("thickness") {
+                    return Err(D::Error::custom("duplicate thickness and stroke-width"));
+                }
+                forms.insert("stroke-width".into(), width.clone());
+                map.insert("thickness".into(), width);
+            }
+        }
+        let mut region = RegionSerde::deserialize(value).map_err(D::Error::custom)?;
+        region.svg_forms = forms;
+        Ok(region)
+    }
+}
+
+impl Serialize for RegionDef {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::Error;
+        if self.svg_forms.is_empty() {
+            return RegionSerde::serialize(self, serializer);
+        }
+        let mut value = RegionSerde::serialize(self, serde_json::value::Serializer)
+            .map_err(S::Error::custom)?;
+        if let Some(map) = value.as_object_mut() {
+            for (shape, keys) in [
+                ("rect", &["x", "y", "width", "height"][..]),
+                ("circle", &["cx", "cy", "r"][..]),
+                ("ellipse", &["cx", "cy", "rx", "ry"][..]),
+            ] {
+                if let (Some(original), Some(serde_json::Value::Array(coordinates))) =
+                    (self.svg_forms.get(shape), map.get(shape))
+                {
+                    let mut object: serde_json::Map<String, serde_json::Value> = keys
+                        .iter()
+                        .zip(coordinates)
+                        .map(|(key, value)| ((*key).into(), value.clone()))
+                        .collect();
+                    if shape == "rect" && original.get("rx").is_some() {
+                        object.insert("rx".into(), self.round.unwrap_or(0).into());
+                        map.remove("round");
+                    }
+                    map.insert(shape.into(), object.into());
+                }
+            }
+            if let (Some(serde_json::Value::String(original)), Some(points)) =
+                (self.svg_forms.get("polygon"), &self.polygon)
+            {
+                let text = if parse_svg_points(original).ok().as_ref() == Some(points) {
+                    original.clone()
+                } else {
+                    points.iter().map(|[x, y]| format!("{x},{y}")).collect::<Vec<_>>().join(" ")
+                };
+                map.insert("polygon".into(), text.into());
+            }
+            if self.svg_forms.contains_key("stroke-width") {
+                if let Some(width) = map.remove("thickness") {
+                    map.insert("stroke-width".into(), width);
+                }
+            }
+        }
+        value.serialize(serializer)
+    }
+}
+
+fn parse_svg_points(points: &str) -> Result<Vec<[u32; 2]>, String> {
+    let values = points
+        .split(|c: char| c.is_ascii_whitespace() || c == ',')
+        .filter(|s| !s.is_empty())
+        .map(|s| s.parse::<u32>().map_err(|e| format!("invalid polygon coordinate `{s}`: {e}")))
+        .collect::<Result<Vec<_>, _>>()?;
+    if values.len() % 2 != 0 {
+        return Err("polygon points require coordinate pairs".into());
+    }
+    Ok(values.as_chunks::<2>().0.to_vec())
 }

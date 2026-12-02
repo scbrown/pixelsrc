@@ -92,6 +92,30 @@ Higher `z` draws over lower `z`; otherwise definition order applies.
 `auto-outline` surrounds another region's silhouette; `auto-shadow` offsets its
 pixels. Keep their source region defined and nonempty.
 
+### Derived Regions
+
+Use `from: 'body'` to derive a new region from an earlier region, keeping the
+source intact and choosing a separate palette token and `z`. Unknown or forward
+references are errors. For a reflection about a ground line use
+`{from:'body', origin:[0,8], transform:'scaleY(-1)'}`.
+
+```json5
+{type:'sprite',name:'derived',size:[16,16],palette:{body:'gold',shadow:'#333'},regions:{
+  body:{rect:[4,2,6,6],z:1},
+  shadow:{from:'body',origin:[0,8],transform:'scaleY(-0.72) skewX(-27deg)',z:0},
+}}
+```
+
+`origin` defaults to `[0,0]` and fixes the transform pivot. Derived regions accept
+CSS translate, scale/scaleX/scaleY, rotate, skewX/skewY and matrix functions,
+including fractional scales and arbitrary angles. Functions compose in CSS order
+(rightmost first). The composed transform is resampled once by inverse mapping
+destination integer pixel centers and rounding to the nearest source center
+(half ties away from zero), then clipped to the canvas. Singular transforms
+produce no pixels. Ordinary regions still require exact integer transforms and
+quarter-turn rotations. `auto-shadow` is the translate shorthand, with its
+existing `[1,1]` default offset. Numeric inset `from` retains its depth meaning.
+
 ### Animation
 
 ```json5
@@ -201,7 +225,16 @@ that a drawing looks right.
 `pxl agent-verify < file.pxl` provides agent-oriented verification.
 `pxl mask file.pxl --list --json` lists assets, and
 `pxl mask file.pxl --sprite coin --count --json` inspects token coverage.
-`pxl import image.png -o output.pxl` imports an image.
+`pxl import image.png -o output.pxl` imports a PNG image.
+`pxl import icon.svg --size 32x24 -o icon.pxl` imports SVG geometry, scaled from
+its viewBox (or width/height) and snapped to the pixel grid. SVG input is detected
+by extension or XML content; omitted `--size` uses the source dimensions.
+Fills become palette tokens named by id, then class, then a stable generated name.
+Groups preserve document order and inherit fill and transforms (translate, scale,
+rotate, matrix). Inline fill styles and CSS color values are supported. Unfilled
+strokes become open paths or polylines. Unsupported elements, including gradients,
+text, filters, masks, clipPath, use, image, stylesheets, and unknown tags, are
+reported individually on stderr; supported content still imports.
 
 ### Project Builds
 
@@ -226,3 +259,27 @@ Run `pxl build` from the directory containing `pxl.toml`.
 Generate source, validate, render, inspect, then iterate. Inspect silhouettes,
 palette discipline, stray pixels and lighting consistently. Prefer small
 changes and frequent renders over judging a large source dump without images.
+
+
+### SVG shape spellings
+
+Array spellings remain supported. SVG attribute objects are equivalent:
+
+| Array form | SVG form |
+|---|---|
+| `rect: [2,4,12,8], round: 2` | `rect: {x:2, y:4, width:12, height:8, rx:2}` |
+| `circle: [5,6,1]` | `circle: {cx:5, cy:6, r:1}` |
+| `ellipse: [8,10,5,3]` | `ellipse: {cx:8, cy:10, rx:5, ry:3}` |
+| `line: [[12,10],[14,8],[15,9]], thickness: 1` | `polyline: [[12,10],[14,8],[15,9]], "stroke-width": 1` |
+| `polygon: [[4,0],[8,0],[6,3]]` | `polygon: "4,0 8,0 6,3"` |
+
+Coordinates and dimensions use the same nonnegative integers as arrays.
+Rectangle `rx` is optional and maps to `round`; an explicit region `round`
+takes precedence. All other object attributes are required. Unknown attributes
+are errors listing the accepted names. Polygon strings accept comma and/or
+whitespace separators between coordinate pairs.
+
+Polylines are open strokes, with the same joins, caps and clipping as open SVG
+paths. `stroke-width` maps to `thickness` (default 1); specifying both is an
+error. `pxl fmt` preserves object versus array shapes, polygon strings, and the
+`stroke-width` spelling, including inside compound shapes.
