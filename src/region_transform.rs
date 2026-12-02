@@ -181,57 +181,6 @@ pub fn apply_region_transform(
         .collect()
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use RegionTransformOp::*;
-
-    #[test]
-    fn parses_each_operation() {
-        assert_eq!(
-            parse_region_transform("translate(2, -3) scale(2) scale(1,3) rotate(90deg) flip-x"),
-            Ok(vec![Translate(2, -3), Scale(2, 2), Scale(1, 3), Rotate(1), FlipX])
-        );
-        assert_eq!(parse_region_transform("rotate(-90deg)"), Ok(vec![Rotate(3)]));
-        assert_eq!(parse_region_transform("rotate(450deg)"), Ok(vec![Rotate(1)]));
-        assert_eq!(
-            parse_region_transform(&format!("rotate({}rad)", std::f64::consts::PI)),
-            Ok(vec![Rotate(2)])
-        );
-        assert_eq!(parse_region_transform("rotate(1.5707963267948966rad)"), Ok(vec![Rotate(1)]));
-        assert_eq!(parse_region_transform("  "), Ok(vec![]));
-    }
-
-    #[test]
-    fn rejects_lossy_or_unknown_operations() {
-        for bad in [
-            "rotate(45deg)",
-            "rotate(1rad)",
-            "rotate(1.5708rad)",
-            "rotate(90)",
-            "scale(1.5)",
-            "scale(0)",
-            "scale(-1)",
-            "translate(1.5, 0)",
-            "skew(10deg)",
-            "translate(1, 2",
-            "rotate(90deg, 1)",
-        ] {
-            assert!(parse_region_transform(bad).is_err(), "{bad} should be rejected");
-        }
-        let err = parse_region_transform("rotate(45deg)").unwrap_err();
-        assert!(err.contains("multiples of 90deg"), "{err}");
-    }
-
-    #[test]
-    fn rotation_is_about_the_top_left_pivot() {
-        let line: HashSet<_> = [(3, 1), (3, 2), (3, 3)].into_iter().collect();
-        let rotated = apply_region_transform(line, &[Rotate(1)]);
-        let expected: HashSet<_> = [(3, 1), (2, 1), (1, 1)].into_iter().collect();
-        assert_eq!(rotated, expected);
-    }
-}
-
 /// Parse a CSS affine transform for a derived pixel set, in CSS composition order.
 /// Unlike an ordinary region transform, this permits lossy resampling.
 pub fn parse_derived_transform(input: &str) -> Result<kurbo::Affine, String> {
@@ -335,4 +284,55 @@ pub fn resample_region(
         }
     }
     pixels
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use RegionTransformOp::*;
+
+    #[test]
+    fn parses_each_operation() {
+        assert_eq!(
+            parse_region_transform("translate(2, -3) scale(2) scale(1,3) rotate(90deg) flip-x"),
+            Ok(vec![Translate(2, -3), Scale(2, 2), Scale(1, 3), Rotate(1), FlipX])
+        );
+        assert_eq!(parse_region_transform("rotate(-90deg)"), Ok(vec![Rotate(3)]));
+        assert_eq!(parse_region_transform("rotate(450deg)"), Ok(vec![Rotate(1)]));
+        assert_eq!(
+            parse_region_transform(&format!("rotate({}rad)", std::f64::consts::PI)),
+            Ok(vec![Rotate(2)])
+        );
+        assert_eq!(parse_region_transform("rotate(1.5707963267948966rad)"), Ok(vec![Rotate(1)]));
+        assert_eq!(parse_region_transform("  "), Ok(vec![]));
+    }
+
+    #[test]
+    fn rejects_lossy_or_unknown_operations() {
+        for bad in [
+            "rotate(45deg)",
+            "rotate(1rad)",
+            "rotate(1.5708rad)",
+            "rotate(90)",
+            "scale(1.5)",
+            "scale(0)",
+            "scale(-1)",
+            "translate(1.5, 0)",
+            "skew(10deg)",
+            "translate(1, 2",
+            "rotate(90deg, 1)",
+        ] {
+            assert!(parse_region_transform(bad).is_err(), "{bad} should be rejected");
+        }
+        let err = parse_region_transform("rotate(45deg)").unwrap_err();
+        assert!(err.contains("multiples of 90deg"), "{err}");
+    }
+
+    #[test]
+    fn rotation_is_about_the_top_left_pivot() {
+        let line: HashSet<_> = [(3, 1), (3, 2), (3, 3)].into_iter().collect();
+        let rotated = apply_region_transform(line, &[Rotate(1)]);
+        let expected: HashSet<_> = [(3, 1), (2, 1), (1, 1)].into_iter().collect();
+        assert_eq!(rotated, expected);
+    }
 }
