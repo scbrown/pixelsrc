@@ -49,13 +49,8 @@ validation constraints. Roles (`boundary`, `fill`, `anchor`, `shadow`,
 {type:'sprite',name:'path',size:[8,8],palette:{body:'blue'},regions:{body:{path:'M1,1 L6,1 V6 H1 Z'}}}
 ```
 
-Paths support `M/m L/l H/h V/v C/c S/s Q/q T/t A/a Z/z`, implicit
-repeats and compact SVG numbers (signs, decimals and exponents). Curves are
-flattened at 0.25 pixel tolerance; arcs first use a 0.05 pixel cubic approximation.
-Each moveto starts an independent subpath. Closed subpaths use SVG's `nonzero`
-fill rule; set `fill-rule:"evenodd"` for holes regardless of contour direction.
-Boundaries are included, matching pixel-art polygons. Open subpaths draw strokes
-with `thickness` (default 1), using the line primitive's square brush and caps.
+The path grammar supports `M/m`, `L/l`, `H/h`, `V/v`, `Z/z`, with absolute or
+relative coordinates. It does not support SVG curves (`C`, `Q`) or arcs (`A`).
 Invalid paths produce an error-level `invalid_path` diagnostic with the parser's
 cause and the supported commands in `validate`, `agent-verify` and the LSP.
 Do not interpret a zero-pixel warning as proof that a path parsed successfully.

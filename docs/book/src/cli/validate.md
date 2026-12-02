@@ -30,7 +30,7 @@ The `validate` command checks Pixelsrc files for:
 - Invalid color values
 - Undefined tokens in regions
 - Invalid shape coordinates
-- Invalid `path` syntax, including the parser cause and supported commands (`M/m`, `L/l`, `H/h`, `V/v`, `C/c`, `S/s`, `Q/q`, `T/t`, `A/a`, `Z/z`)
+- Invalid `path` syntax, including the parser cause and supported commands (`M/m`, `L/l`, `H/h`, `V/v`, `Z/z`)
 - Other structural issues
 
 By default, the command distinguishes between errors (which cause a non-zero exit) and warnings (informational only). Use `--strict` to treat all issues as errors.

@@ -12,9 +12,7 @@ render and inspect the image. The example is a complete standalone file.
 ## Shapes and Modifiers
 
 Use `rect`, `stroke`, `points`, `line`, `circle`, `ellipse`, `polygon` or `path`.
-Paths support `M/m L/l H/h V/v C/c S/s Q/q T/t A/a Z/z`, compact numbers and repeats.
-Closed subpaths use `fill-rule:"nonzero"` (or `"evenodd"`); open paths use `thickness`.
-Curves flatten at 0.25 pixel tolerance. Invalid paths report their parser cause.
+Paths support only `M/m L/l H/h V/v Z/z`; invalid paths report their parser cause.
 Compound regions use `union`, or `base` with `subtract`/`intersect`.
 `fill: 'inside(outline)'` fills a named boundary. `auto-outline` surrounds a
 source region; `auto-shadow` offsets it. `round` rounds corners and `thickness`
