@@ -65,7 +65,7 @@ pub fn get_shape_completions() -> Vec<CompletionItem> {
         ),
         make_completion(
             "path",
-            "SVG-lite path (M, L, H, V, Z)",
+            "SVG path (M, L, H, V, C, S, Q, T, A, Z)",
             CompletionItemKind::PROPERTY,
             "path: \"M0,0 L8,8\"",
         ),

@@ -6,7 +6,7 @@
 
 use crate::color::parse_color;
 use crate::models::{RegionDef, RegionSeed, Role};
-use crate::path::parse_path;
+use crate::path::parse_subpaths;
 use crate::renderer::Warning;
 use crate::shapes::{
     dilate, flood_fill, intersect, rasterize_ellipse, rasterize_line, rasterize_points,
@@ -138,15 +138,31 @@ pub fn rasterize_region(
             polygon_data.iter().map(|[x, y]| (*x as i32, *y as i32)).collect();
         pixels = rasterize_polygon(&vertices);
     } else if let Some(path_str) = &region.path {
-        match parse_path(path_str) {
-            Ok(vertices) => {
-                let vertices_i32: Vec<(i32, i32)> =
-                    vertices.iter().map(|[x, y]| (*x as i32, *y as i32)).collect();
-                pixels = rasterize_polygon(&vertices_i32);
+        match parse_subpaths(path_str) {
+            Ok(subpaths) => {
+                // Preserve the integer scanline edge coverage of legacy paths.
+                // Multiple contours need winding rules; curves and arcs need
+                // the flattened-path filler even when they reduce to lines.
+                let straight =
+                    !path_str.contains(['C', 'c', 'S', 's', 'Q', 'q', 'T', 't', 'A', 'a']);
+                if straight && subpaths.len() == 1 && subpaths[0].closed {
+                    let vertices = subpaths[0]
+                        .vertices
+                        .iter()
+                        .map(|[x, y]| (*x as i32, *y as i32))
+                        .collect::<Vec<_>>();
+                    pixels = rasterize_polygon(&vertices);
+                } else {
+                    pixels = crate::path::rasterize_subpaths(
+                        &subpaths,
+                        region.fill_rule == crate::models::FillRule::Evenodd,
+                        region.thickness.unwrap_or(1),
+                        canvas_width,
+                        canvas_height,
+                    );
+                }
             }
-            Err(e) => {
-                warnings.push(Warning::new(format!("Invalid path: {}", e)));
-            }
+            Err(e) => warnings.push(Warning::new(format!("Invalid path: {}", e))),
         }
     } else if let Some(fill_ref) = &region.fill {
         // Parse fill reference: "inside(token_name)"
