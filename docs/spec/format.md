@@ -253,6 +253,45 @@ visor: {
 }
 ```
 
+#### Derived Regions
+
+A string `from` copies the pixel set of an **earlier** region. Unknown names,
+forward references and self references are errors. The source remains unchanged;
+the derived region uses its own palette token and `z` order.
+
+```json5
+body: { rect: [3, 2, 4, 5], z: 1 },
+shadow: {
+  from: "body",
+  origin: [0, 8],
+  transform: "scaleY(-0.72) skewX(-27deg)",
+  z: 0
+}
+```
+
+`origin: [x, y]` defaults to `[0, 0]`. Transforms act about this fixed point:
+`T(origin) * transform * T(-origin)`. For example, `scaleY(-1)` with
+`origin: [0, groundY]` reflects across the ground line.
+
+Derived transforms accept `translate(x[, y])`, `scale(n)` / `scale(x, y)`,
+`scaleX(x)`, `scaleY(y)`, `rotate(angle)`, `skewX(angle)`, `skewY(angle)` and
+`matrix(a, b, c, d, e, f)`. Angles accept degrees or radians (`deg`, `rad`;
+unitless angles mean degrees). Functions compose in CSS order: the rightmost
+function acts first. Fractional and negative scales, arbitrary rotations and
+shears are supported **only for derived regions**. Ordinary shape transforms
+retain integer translation, positive integer scale and quarter-turn restrictions.
+
+Resampling inverse-maps each destination integer pixel center to source space
+and rounds to the nearest integer center (halfway values round away from zero).
+A selected source pixel produces the destination pixel. Sampling occurs once
+for the composed transform; pixels outside the canvas are clipped. Singular
+transforms produce an empty set. Omitting `transform` copies the source exactly
+within the canvas.
+
+`auto-shadow: "body", offset: [dx, dy]` is shorthand for deriving `body` with
+`translate(dx, dy)` (default offset `[1, 1]`); its existing appearance is preserved.
+The numeric `from` used with `inset` continues to mean an inclusive boundary depth.
+
 #### Transform Modifiers
 
 ```json5
@@ -267,7 +306,7 @@ bricks: {
 // Geometric transform
 sword: {
   line: [[0, 0], [0, 8]],
-  transform: "rotate(45deg) translate(12, 4)"
+  transform: "rotate(90deg) translate(12, 4)"
 }
 
 // Jitter (controlled randomness)

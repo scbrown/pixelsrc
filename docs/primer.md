@@ -92,6 +92,30 @@ Higher `z` draws over lower `z`; otherwise definition order applies.
 `auto-outline` surrounds another region's silhouette; `auto-shadow` offsets its
 pixels. Keep their source region defined and nonempty.
 
+### Derived Regions
+
+Use `from: 'body'` to derive a new region from an earlier region, keeping the
+source intact and choosing a separate palette token and `z`. Unknown or forward
+references are errors. For a reflection about a ground line use
+`{from:'body', origin:[0,8], transform:'scaleY(-1)'}`.
+
+```json5
+{type:'sprite',name:'derived',size:[16,16],palette:{body:'gold',shadow:'#333'},regions:{
+  body:{rect:[4,2,6,6],z:1},
+  shadow:{from:'body',origin:[0,8],transform:'scaleY(-0.72) skewX(-27deg)',z:0},
+}}
+```
+
+`origin` defaults to `[0,0]` and fixes the transform pivot. Derived regions accept
+CSS translate, scale/scaleX/scaleY, rotate, skewX/skewY and matrix functions,
+including fractional scales and arbitrary angles. Functions compose in CSS order
+(rightmost first). The composed transform is resampled once by inverse mapping
+destination integer pixel centers and rounding to the nearest source center
+(half ties away from zero), then clipped to the canvas. Singular transforms
+produce no pixels. Ordinary regions still require exact integer transforms and
+quarter-turn rotations. `auto-shadow` is the translate shorthand, with its
+existing `[1,1]` default offset. Numeric inset `from` retains its depth meaning.
+
 ### Animation
 
 ```json5
