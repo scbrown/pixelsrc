@@ -132,7 +132,7 @@ hair: {
 
 ### Path
 
-SVG-lite path syntax.
+SVG path syntax with absolute (uppercase) and relative (lowercase) commands.
 
 ```json5
 complex: {
@@ -145,9 +145,18 @@ complex: {
 - `L x,y` - Line to
 - `H x` - Horizontal line to
 - `V y` - Vertical line to
+- `C` / `S` - Cubic Bézier / smooth cubic
+- `Q` / `T` - Quadratic Bézier / smooth quadratic
+- `A` - Elliptical arc
 - `Z` - Close path
 
-Curves (C, Q, A) are not supported as they don't make sense for pixel art.
+Repeated coordinates implicitly repeat the command; extra pairs after `M` are
+lines. Compact signs, decimal points and exponents follow SVG number syntax.
+Curves flatten at 0.25 pixel tolerance; arcs first approximate cubics within
+0.05 pixel. Each `M` starts a separate subpath. Closed subpaths use the `nonzero`
+fill rule by default; `fill-rule: "evenodd"` also supports holes. Boundaries are
+included in the pixel fill. Open subpaths draw strokes using `thickness`
+(default 1), with the same square brush and caps as `line`.
 
 ### Fill
 
