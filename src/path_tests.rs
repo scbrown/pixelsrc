@@ -191,6 +191,60 @@ fn region_paths_use_subpaths_and_thickness() {
 }
 
 #[test]
+fn straight_closed_regions_match_legacy_polygon_pixels() {
+    use crate::models::RegionDef;
+    for path in [
+        "M2 2L13 6L5 13Z",
+        "m2 2 11 4-8 7z",
+        "M2 2H13V6L5 13h-3v-11z",
+        "M-2.5 2.5 13.5 6.5 5.5 13.5z",
+        "M2e0 2E0 13 6 5 13z",
+    ] {
+        let vertices = parse_path(path).unwrap();
+        let polygon: RegionDef =
+            serde_json::from_value(serde_json::json!({"polygon": vertices})).unwrap();
+        for fill_rule in ["nonzero", "evenodd"] {
+            let region: RegionDef =
+                serde_json::from_value(serde_json::json!({"path": path, "fill-rule": fill_rule}))
+                    .unwrap();
+            let mut warnings = Vec::new();
+            let expected = crate::structured::rasterize_region(
+                &polygon,
+                &Default::default(),
+                16,
+                16,
+                &mut warnings,
+            );
+            let actual = crate::structured::rasterize_region(
+                &region,
+                &Default::default(),
+                16,
+                16,
+                &mut warnings,
+            );
+            assert_eq!(actual, expected, "{path} ({fill_rule})");
+            assert!(warnings.is_empty());
+        }
+    }
+}
+
+#[test]
+fn curved_closed_regions_keep_the_flattened_filler() {
+    use crate::models::RegionDef;
+    for path in ["M2 2C2 2 13 6 13 6L5 13Z", "M2 2Q2 2 13 6L5 13Z", "M2 2A0 5 0 0 1 13 6L5 13Z"] {
+        let region: RegionDef = serde_json::from_value(serde_json::json!({"path": path})).unwrap();
+        let actual = crate::structured::rasterize_region(
+            &region,
+            &Default::default(),
+            16,
+            16,
+            &mut Vec::new(),
+        );
+        assert_eq!(actual, pixels(path), "{path}");
+    }
+}
+
+#[test]
 fn drawing_after_close_starts_at_closed_origin() {
     assert_eq!(
         parse_subpaths("M1 1H5V5Z L8 1").unwrap(),
