@@ -231,3 +231,108 @@ mod tests {
         assert_eq!(rotated, expected);
     }
 }
+
+/// Parse a CSS affine transform for a derived pixel set, in CSS composition order.
+/// Unlike an ordinary region transform, this permits lossy resampling.
+pub fn parse_derived_transform(input: &str) -> Result<kurbo::Affine, String> {
+    use kurbo::Affine;
+    let mut result = Affine::IDENTITY;
+    let mut rest = input.trim();
+    while !rest.is_empty() {
+        let (name, tail) = rest.split_once('(').ok_or("expected transform function")?;
+        let (args, tail) = tail.split_once(')').ok_or("missing ')' in transform")?;
+        let values = split_args(args)
+            .into_iter()
+            .map(|arg| {
+                let (number, factor) = if let Some(n) = arg.strip_suffix("rad") {
+                    (n, 180.0 / std::f64::consts::PI)
+                } else {
+                    (arg.strip_suffix("deg").or_else(|| arg.strip_suffix("px")).unwrap_or(arg), 1.0)
+                };
+                let value = number
+                    .parse::<f64>()
+                    .map_err(|_| format!("invalid transform number '{arg}'"))?
+                    * factor;
+                if !value.is_finite() {
+                    return Err("non-finite transform".into());
+                }
+                Ok(value)
+            })
+            .collect::<Result<Vec<_>, String>>()?;
+        let next = match (name.trim(), values.as_slice()) {
+            ("translate", [x]) => Affine::translate((*x, 0.0)),
+            ("translate", [x, y]) => Affine::translate((*x, *y)),
+            ("scale", [n]) => Affine::scale(*n),
+            ("scale", [x, y]) => Affine::scale_non_uniform(*x, *y),
+            ("scaleX", [x]) => Affine::scale_non_uniform(*x, 1.0),
+            ("scaleY", [y]) => Affine::scale_non_uniform(1.0, *y),
+            ("rotate", [a]) => Affine::rotate(a.to_radians()),
+            ("skewX", [a]) => Affine::new([1.0, 0.0, a.to_radians().tan(), 1.0, 0.0, 0.0]),
+            ("skewY", [a]) => Affine::new([1.0, a.to_radians().tan(), 0.0, 1.0, 0.0, 0.0]),
+            ("matrix", [a, b, c, d, e, f]) => Affine::new([*a, *b, *c, *d, *e, *f]),
+            _ => return Err(format!("unknown transform or wrong argument count: {}", name.trim())),
+        };
+        result *= next;
+        rest = tail.trim();
+    }
+    if result.as_coeffs().iter().any(|v| !v.is_finite()) {
+        return Err("non-finite transform matrix".into());
+    }
+    Ok(result)
+}
+
+/// Exact translation shared by derived regions and the legacy shadow shorthand.
+/// Retain off-canvas pixels until later modifiers for legacy shadow compatibility.
+pub(crate) fn translate_region(
+    source: &HashSet<(i32, i32)>,
+    dx: i32,
+    dy: i32,
+) -> HashSet<(i32, i32)> {
+    source.iter().filter_map(|&(x, y)| Some((x.checked_add(dx)?, y.checked_add(dy)?))).collect()
+}
+
+/// Inverse-map destination pixel centers to nearest source pixel centers.
+/// Singular transforms cover no pixels; sampling is bounded by the canvas.
+pub fn resample_region(
+    source: &HashSet<(i32, i32)>,
+    matrix: kurbo::Affine,
+    origin: [f64; 2],
+    width: i32,
+    height: i32,
+) -> HashSet<(i32, i32)> {
+    use kurbo::{Affine, Point};
+    if matrix.determinant() == 0.0 || origin.iter().any(|v| !v.is_finite()) {
+        return HashSet::new();
+    }
+    let [a, b, c, d, e, f] = matrix.as_coeffs();
+    if [a, b, c, d] == [1.0, 0.0, 0.0, 1.0]
+        && e.fract() == 0.0
+        && f.fract() == 0.0
+        && e >= f64::from(i32::MIN)
+        && e <= f64::from(i32::MAX)
+        && f >= f64::from(i32::MIN)
+        && f <= f64::from(i32::MAX)
+    {
+        return translate_region(source, e as i32, f as i32)
+            .into_iter()
+            .filter(|&(x, y)| x >= 0 && y >= 0 && x < width && y < height)
+            .collect();
+    }
+    let inverse = (Affine::translate((origin[0], origin[1]))
+        * matrix
+        * Affine::translate((-origin[0], -origin[1])))
+    .inverse();
+    let mut pixels = HashSet::new();
+    for y in 0..height {
+        for x in 0..width {
+            let p = inverse * Point::new(f64::from(x), f64::from(y));
+            if p.x.is_finite()
+                && p.y.is_finite()
+                && source.contains(&(p.x.round() as i32, p.y.round() as i32))
+            {
+                pixels.insert((x, y));
+            }
+        }
+    }
+    pixels
+}

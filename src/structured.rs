@@ -72,8 +72,30 @@ pub fn rasterize_region(
         return pixels;
     }
 
-    // Handle shape primitives
-    if let Some(points_data) = &region.points {
+    // Derived regions share the same sampling path as auto-shadow.
+    if let Some(crate::models::RegionFrom::Region(name)) = &region.from {
+        if let Some(source) = all_regions.get(name) {
+            match crate::region_transform::parse_derived_transform(
+                region.transform.as_deref().unwrap_or(""),
+            ) {
+                Ok(matrix) => {
+                    pixels = crate::region_transform::resample_region(
+                        source,
+                        matrix,
+                        region.origin.unwrap_or([0.0, 0.0]),
+                        canvas_width,
+                        canvas_height,
+                    )
+                }
+                Err(e) => warnings.push(Warning::new(e)),
+            }
+        } else {
+            warnings.push(Warning::new(format!(
+                "Unknown or forward region '{}' in from reference",
+                name
+            )));
+        }
+    } else if let Some(points_data) = &region.points {
         let points: Vec<(i32, i32)> =
             points_data.iter().map(|[x, y]| (*x as i32, *y as i32)).collect();
         pixels = rasterize_points(&points);
@@ -208,7 +230,7 @@ pub fn rasterize_region(
             warnings.push(Warning::new(format!("Invalid fill reference: {}", fill_ref)));
         }
     } else if let Some(source_name) = &region.inset {
-        let from = region.from.unwrap_or(0);
+        let from = region.from.as_ref().map_or(0, crate::models::RegionFrom::depth);
         let connectivity = region.connectivity.unwrap_or(8);
         if !matches!(connectivity, 4 | 8) || region.to.is_some_and(|to| to < from) {
             warnings
@@ -223,9 +245,7 @@ pub fn rasterize_region(
         // Generate shadow by offsetting source region's pixels
         if let Some(source_pixels) = all_regions.get(source_name) {
             let offset = region.offset.unwrap_or([1, 1]);
-            for (x, y) in source_pixels {
-                pixels.insert((x + offset[0], y + offset[1]));
-            }
+            pixels = crate::region_transform::translate_region(source_pixels, offset[0], offset[1]);
         } else {
             warnings.push(Warning::new(format!(
                 "Unknown token '{}' in auto-shadow reference",
@@ -289,12 +309,14 @@ pub fn rasterize_region(
 
     // Apply the `transform` string to the resolved shape, before tiling.
     if let Some(transform) = &region.transform {
-        match crate::region_transform::parse_region_transform(transform) {
-            Ok(ops) => pixels = crate::region_transform::apply_region_transform(pixels, &ops),
-            Err(e) => warnings.push(Warning::new(format!(
-                "Invalid region transform '{}': {} (transform not applied)",
-                transform, e
-            ))),
+        if !matches!(region.from, Some(crate::models::RegionFrom::Region(_))) {
+            match crate::region_transform::parse_region_transform(transform) {
+                Ok(ops) => pixels = crate::region_transform::apply_region_transform(pixels, &ops),
+                Err(e) => warnings.push(Warning::new(format!(
+                    "Invalid region transform '{}': {} (transform not applied)",
+                    transform, e
+                ))),
+            }
         }
     }
 
@@ -368,8 +390,21 @@ pub fn region_transform_errors(
     for (token, region) in regions {
         let mut stack = vec![region];
         while let Some(region) = stack.pop() {
+            if let Some(crate::models::RegionFrom::Region(source)) = &region.from {
+                if !regions.keys().take_while(|name| *name != token).any(|name| name == source) {
+                    errors.push((
+                        token.clone(),
+                        format!("from '{}' must name an earlier region", source),
+                    ));
+                }
+            }
             if let Some(transform) = &region.transform {
-                if let Err(e) = crate::region_transform::parse_region_transform(transform) {
+                let check = if matches!(region.from, Some(crate::models::RegionFrom::Region(_))) {
+                    crate::region_transform::parse_derived_transform(transform).map(|_| ())
+                } else {
+                    crate::region_transform::parse_region_transform(transform).map(|_| ())
+                };
+                if let Err(e) = check {
                     errors.push((token.clone(), format!("transform '{}': {}", transform, e)));
                 }
             }
@@ -521,6 +556,9 @@ fn apply_repeat_and_jitter(
 /// nested inside `union`, `base`, `subtract` and `intersect`.
 fn region_references<'a>(region: &'a RegionDef, refs: &mut Vec<&'a str>) {
     if let Some(target) = region.fill.as_deref().and_then(parse_fill_reference) {
+        refs.push(target);
+    }
+    if let Some(crate::models::RegionFrom::Region(target)) = &region.from {
         refs.push(target);
     }
     if let Some(target) = &region.inset {

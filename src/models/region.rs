@@ -28,6 +28,26 @@ pub enum RegionSeed {
     Fill([i32; 2]),
 }
 
+/// Source of a derived region, or the numeric lower depth of an inset.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(untagged)]
+pub enum RegionFrom {
+    /// Earlier named region to resample.
+    Region(String),
+    /// Inclusive inset boundary depth.
+    Depth(u32),
+}
+
+impl RegionFrom {
+    /// Numeric inset depth, defaulting to zero for a named source.
+    pub fn depth(&self) -> u32 {
+        match self {
+            Self::Depth(n) => *n,
+            Self::Region(_) => 0,
+        }
+    }
+}
+
 /// Winding rule for closed SVG path subpaths.
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "lowercase")]
@@ -160,7 +180,7 @@ pub struct RegionDef {
     pub inset: Option<String>,
     /// Inclusive boundary depth (outermost pixel layer is zero).
     #[serde(skip_serializing_if = "Option::is_none", default)]
-    pub from: Option<u32>,
+    pub from: Option<RegionFrom>,
     /// Exclusive boundary depth; omitted selects all deeper pixels.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub to: Option<u32>,
@@ -210,6 +230,10 @@ pub struct RegionDef {
     /// Line thickness for stroke/line
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub thickness: Option<u32>,
+
+    /// Fixed transform origin for derived regions (default [0, 0]).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub origin: Option<[f64; 2]>,
 
     // Transform modifiers
     /// Tile a shape: [count_x, count_y]
