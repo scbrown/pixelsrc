@@ -3,6 +3,8 @@
 import os
 import tempfile
 
+import pytest
+
 import pixelsrc
 
 
@@ -182,3 +184,23 @@ def test_full_workflow(tmp_path):
     # Render all
     all_pngs = reg.render_all()
     assert len(all_pngs) == 2
+
+
+def test_closure_all_edges_comments_and_includes():
+    from pathlib import Path
+
+    fixture = Path(__file__).resolve().parents[2] / "tests/fixtures/extract"
+    registry = pixelsrc.Registry()
+    registry.load_file(str(fixture / "scene.pxl"))
+    extracted = registry.closure("reel")
+    assert extracted == (fixture / "expected.pxl").read_text()
+    standalone = pixelsrc.Registry()
+    standalone.load(extracted)
+    assert bytes(standalone.render("left").pixels) == bytes([255, 0, 0, 255])
+
+
+def test_closure_missing_dependency():
+    registry = pixelsrc.Registry()
+    registry.load('{type:"sprite", name:"broken", source:"absent"}')
+    with pytest.raises(ValueError, match="absent"):
+        registry.closure("broken")

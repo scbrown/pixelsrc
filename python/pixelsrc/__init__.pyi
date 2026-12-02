@@ -309,6 +309,10 @@ class ImportResult:
 # -- Stateful API --
 
 class Registry:
+    def closure(self, name: str) -> str:
+        """Extract an object and its dependencies as standalone PXL; errors raise ValueError."""
+        ...
+
     """A stateful registry that accumulates palettes and sprites from PXL content.
 
     Unlike the stateless ``render_to_png`` / ``render_to_rgba`` functions,

@@ -17,6 +17,20 @@ use crate::renderer::{render_resolved, render_sprite};
 mod project;
 pub use project::Project;
 
+/// Extract an object and its dependencies as standalone PXL text.
+/// For palette includes, use a Project with supplied source files.
+#[wasm_bindgen]
+pub fn closure(pxl: &str, name: &str) -> Result<String, JsValue> {
+    extract_closure(pxl, name).map_err(|message| JsValue::from_str(&message))
+}
+
+fn extract_closure(pxl: &str, name: &str) -> Result<String, String> {
+    let mut registry = crate::registry::ObjectRegistry::new();
+    registry.supply_files(Vec::new());
+    registry.load(pxl, std::path::Path::new("memory.pxl"))?;
+    registry.closure(name).map(|objects| crate::registry::closure_text(&objects))
+}
+
 /// Initialize panic hook for better error messages in WASM
 #[wasm_bindgen(start)]
 pub fn init_panic_hook() {
