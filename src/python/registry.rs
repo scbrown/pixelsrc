@@ -100,10 +100,19 @@ impl PyRegistry {
     /// handling named palettes, variants, and source references.
     ///
     /// Raises `ValueError` if the sprite is not found.
-    fn render(&self, name: &str) -> PyResult<RenderResult> {
+    #[pyo3(signature = (name, *, palette=None))]
+    fn render(
+        &self,
+        name: &str,
+        palette: Option<std::collections::BTreeMap<String, String>>,
+    ) -> PyResult<RenderResult> {
+        let options = crate::render_options::RenderOptions { palette: palette.unwrap_or_default() };
+        let palettes = options
+            .palettes_for(&self.palette_registry, &self.sprite_registry)
+            .map_err(pyo3::exceptions::PyValueError::new_err)?;
         let resolved = self
             .sprite_registry
-            .resolve(name, &self.palette_registry, false)
+            .resolve(name, &palettes, false)
             .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("{}", e)))?;
 
         let (image, render_warnings) = crate::renderer::render_resolved(&resolved);

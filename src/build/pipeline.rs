@@ -101,7 +101,7 @@ impl BuildPipeline {
     ///
     /// This is Pass 1 of the two-pass build architecture: parse all files
     /// into shared registries so that Pass 2 can resolve cross-file references.
-    fn load_project_registry(&self) -> Result<Option<ProjectRegistry>, BuildError> {
+    pub(crate) fn load_project_registry(&self) -> Result<Option<ProjectRegistry>, BuildError> {
         let src_dir = self.context.src_dir();
         if !src_dir.exists() {
             return Ok(None);
@@ -470,7 +470,7 @@ impl BuildPipeline {
     ///
     /// When a project registry is available (two-pass mode), cross-file
     /// references are resolved via the shared registries.
-    fn build_atlas(
+    pub(crate) fn build_atlas(
         &self,
         target: &BuildTarget,
         project_registry: Option<&ProjectRegistry>,
@@ -593,7 +593,7 @@ impl BuildPipeline {
 
             // Select registries with import support
             let has_file_imports = !file_imports.is_empty();
-            let (effective_palette_reg, effective_sprite_reg) = if has_file_imports {
+            let (mut effective_palette_reg, effective_sprite_reg) = if has_file_imports {
                 if let Some(pr) = project_registry {
                     for palette_name in pr.palette_names() {
                         if let Some(loc) = pr.palette_location(palette_name) {
@@ -616,6 +616,13 @@ impl BuildPipeline {
             } else {
                 (local_palette_registry, local_sprite_registry)
             };
+
+            let options =
+                crate::render_options::RenderOptions { palette: atlas_config.palette.clone() };
+            if !options.palette.is_empty() {
+                effective_palette_reg =
+                    options.palettes_for(&effective_palette_reg, &effective_sprite_reg)?;
+            }
 
             let palette_registry = &effective_palette_reg;
             let sprite_registry = &effective_sprite_reg;

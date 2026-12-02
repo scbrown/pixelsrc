@@ -1,0 +1,6 @@
+{type:"palette",name:"site_dark",colors:{ink:"#112233",accent:"#aa3322",unused:"#ffffff"}}
+{type:"palette",name:"site_light",colors:{ink:"#ddeeff",accent:"#2277aa"}}
+{type:"palette",name:"incomplete",colors:{ink:"#ddeeff"}}
+{type:"sprite",name:"tile",size:[2,1],palette:"site_dark",regions:{ink:{points:[[0,0]]},accent:{points:[[1,0]]}}}
+{type:"variant",name:"variant",base:"tile",palette:{}}
+{type:"composition",name:"scene",size:[2,1],layers:[{sprite:"variant"}]}

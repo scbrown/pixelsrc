@@ -2,17 +2,15 @@
 //!
 //! Provides WebAssembly bindings for rendering pixelsrc JSONL to images.
 
-use std::collections::HashMap;
 use std::io::Cursor;
 
-use image::RgbaImage;
 use wasm_bindgen::prelude::*;
 
-use crate::composition::{render_composition, RenderContext};
-use crate::models::{Composition, Sprite, TtpObject};
+use crate::models::TtpObject;
 use crate::parser::parse_stream;
-use crate::registry::{PaletteRegistry, SpriteRegistry};
-use crate::renderer::{render_resolved, render_sprite};
+use crate::registry::PaletteRegistry;
+use crate::renderer::render_sprite;
+use crate::scene::{encode_png, load_scene, prepare_scene, render_named, Scene};
 
 mod project;
 pub use project::Project;
@@ -154,156 +152,6 @@ pub fn render_to_rgba(jsonl: &str) -> RenderResult {
     }
 }
 
-/// Everything a stream defines, indexed for rendering by name.
-struct Scene {
-    palettes: PaletteRegistry,
-    registry: SpriteRegistry,
-    sprites: HashMap<String, Sprite>,
-    compositions: HashMap<String, Composition>,
-    /// Sprites, variants and compositions in definition order.
-    names: Vec<(&'static str, String)>,
-    warnings: Vec<String>,
-}
-
-fn load_scene(jsonl: &str) -> Scene {
-    let parsed = parse_stream(Cursor::new(jsonl));
-    let warnings =
-        parsed.warnings.iter().map(|w| format!("line {}: {}", w.line, w.message)).collect();
-    prepare_scene(parsed.objects, warnings)
-}
-
-fn prepare_scene(objects: Vec<TtpObject>, warnings: Vec<String>) -> Scene {
-    let mut scene = Scene {
-        palettes: PaletteRegistry::new(),
-        registry: SpriteRegistry::new(),
-        sprites: HashMap::new(),
-        compositions: HashMap::new(),
-        names: Vec::new(),
-        warnings,
-    };
-    for obj in objects {
-        match obj {
-            TtpObject::Palette(p) => scene.palettes.register(p),
-            TtpObject::Sprite(s) => {
-                scene.names.push(("sprite", s.name.clone()));
-                scene.registry.register_sprite(s.clone());
-                scene.sprites.insert(s.name.clone(), s);
-            }
-            TtpObject::Variant(v) => {
-                scene.names.push(("variant", v.name.clone()));
-                scene.registry.register_variant(v);
-            }
-            TtpObject::Composition(c) => {
-                scene.names.push(("composition", c.name.clone()));
-                scene.compositions.insert(c.name.clone(), c);
-            }
-            _ => {}
-        }
-    }
-    scene
-}
-
-/// Render one sprite or variant, applying a derived sprite's image transforms.
-fn render_sprite_named(scene: &Scene, name: &str, warnings: &mut Vec<String>) -> Option<RgbaImage> {
-    let resolved = match scene.registry.resolve(name, &scene.palettes, false) {
-        Ok(r) => r,
-        Err(e) => {
-            warnings.push(format!("sprite '{}': {}", name, e));
-            return None;
-        }
-    };
-    for w in &resolved.warnings {
-        warnings.push(format!("sprite '{}': {}", name, w.message));
-    }
-    let (mut image, render_warnings) = render_resolved(&resolved);
-    for w in render_warnings {
-        warnings.push(format!("sprite '{}': {}", name, w.message));
-    }
-    if let Some(specs) = scene.sprites.get(name).and_then(|s| s.transform.as_deref()) {
-        let (transformed, tw) =
-            crate::transforms::apply_image_transform_specs(image, specs, Some(&resolved.palette));
-        image = transformed;
-        for w in tw {
-            warnings.push(format!("sprite '{}': {}", name, w));
-        }
-    }
-    Some(image)
-}
-
-/// Render a composition, sprite or variant by name. Compositions take precedence.
-fn render_named(scene: &Scene, name: &str, warnings: &mut Vec<String>) -> Option<RgbaImage> {
-    render_named_with_context(scene, name, warnings, &mut RenderContext::new())
-}
-
-fn render_named_with_context(
-    scene: &Scene,
-    name: &str,
-    warnings: &mut Vec<String>,
-    context: &mut RenderContext,
-) -> Option<RgbaImage> {
-    let Some(comp) = scene.compositions.get(name) else {
-        if scene.registry.contains(name) {
-            return render_sprite_named(scene, name, warnings);
-        }
-        warnings.push(format!("No sprite, variant or composition named '{}'", name));
-        return None;
-    };
-    if let Some(image) = context.get_cached(name) {
-        return Some(image.clone());
-    }
-    if let Err(error) = context.push(name) {
-        warnings.push(error.to_string());
-        return None;
-    }
-    let result = {
-        let mut rendered: HashMap<String, RgbaImage> = HashMap::new();
-        let wanted = comp
-            .base
-            .iter()
-            .chain(comp.sprites.values().flatten())
-            .chain(comp.layers.iter().filter_map(|l| l.sprite.as_ref()));
-        for sprite_name in wanted {
-            if rendered.contains_key(sprite_name) {
-                continue;
-            }
-            let image = if scene.compositions.contains_key(sprite_name) {
-                render_named_with_context(scene, sprite_name, warnings, context)
-            } else {
-                render_sprite_named(scene, sprite_name, warnings)
-            };
-            if let Some(image) = image {
-                rendered.insert(sprite_name.clone(), image);
-            }
-        }
-        match render_composition(comp, &rendered, false, None) {
-            Ok((image, comp_warnings)) => {
-                for w in comp_warnings {
-                    warnings.push(format!("composition '{}': {}", name, w.message));
-                }
-                Some(image)
-            }
-            Err(e) => {
-                warnings.push(format!("composition '{}': {}", name, e));
-                None
-            }
-        }
-    };
-    context.pop();
-    if let Some(image) = &result {
-        context.cache(name.to_string(), image.clone());
-    }
-    result
-}
-
-fn encode_png(image: &RgbaImage) -> Vec<u8> {
-    use image::ImageEncoder;
-    let mut png_data = Vec::new();
-    image::codecs::png::PngEncoder::new(&mut png_data)
-        .write_image(image.as_raw(), image.width(), image.height(), image::ColorType::Rgba8)
-        .ok();
-    png_data
-}
-
 /// Render a sprite, variant or composition by name to RGBA pixels.
 ///
 /// Unlike `render_to_rgba`, which renders the first sprite only, this resolves
@@ -318,6 +166,39 @@ fn encode_png(image: &RgbaImage) -> Vec<u8> {
 pub fn render_named_to_rgba(jsonl: &str, name: &str) -> RenderResult {
     let scene = load_scene(jsonl);
     render_scene_to_rgba(&scene, name)
+}
+
+/// Render by name with JSON options, for example `{"palette":{"dark":"light"}}`.
+/// Unknown palettes and missing tokens return an error before rendering.
+#[wasm_bindgen]
+pub fn render_named_to_rgba_with_options(
+    jsonl: &str,
+    name: &str,
+    options: &str,
+) -> Result<RenderResult, String> {
+    let options: crate::render_options::RenderOptions =
+        serde_json::from_str(options).map_err(|e| e.to_string())?;
+    let mut parsed = parse_stream(Cursor::new(jsonl));
+    options.apply(&mut parsed.objects)?;
+    let warnings = parsed.warnings.iter().map(|w| w.message.clone()).collect();
+    Ok(render_scene_to_rgba(&prepare_scene(parsed.objects, warnings), name))
+}
+
+/// Render by name to PNG with JSON palette options.
+#[wasm_bindgen]
+pub fn render_named_to_png_with_options(
+    jsonl: &str,
+    name: &str,
+    options: &str,
+) -> Result<Vec<u8>, String> {
+    let options: crate::render_options::RenderOptions =
+        serde_json::from_str(options).map_err(|e| e.to_string())?;
+    let mut parsed = parse_stream(Cursor::new(jsonl));
+    options.apply(&mut parsed.objects)?;
+    let scene = prepare_scene(parsed.objects, Vec::new());
+    render_named(&scene, name, &mut Vec::new())
+        .map(|image| encode_png(&image))
+        .ok_or_else(|| format!("Cannot render '{name}'"))
 }
 
 fn render_scene_to_rgba(scene: &Scene, name: &str) -> RenderResult {
@@ -405,6 +286,41 @@ mod tests {
     fn pixel(r: &RenderResult, x: u32, y: u32) -> [u8; 4] {
         let i = ((y * r.width + x) * 4) as usize;
         [r.pixels[i], r.pixels[i + 1], r.pixels[i + 2], r.pixels[i + 3]]
+    }
+
+    #[test]
+    fn palette_options_render_variants_and_compositions() {
+        let source = include_str!("../tests/fixtures/palette_swap/themes.pxl");
+        for name in ["tile", "variant", "scene"] {
+            let rendered = render_named_to_rgba_with_options(
+                source,
+                name,
+                r#"{"palette":{"site_dark":"site_light"}}"#,
+            )
+            .unwrap();
+            assert_eq!(pixel(&rendered, 0, 0), [221, 238, 255, 255]);
+            assert_eq!(
+                render_named_to_png_with_options(
+                    source,
+                    name,
+                    r#"{"palette":{"site_dark":"site_light"}}"#
+                )
+                .unwrap(),
+                include_bytes!("../tests/fixtures/palette_swap/light.png")
+            );
+        }
+        assert!(render_named_to_rgba_with_options(
+            source,
+            "scene",
+            r#"{"palette":{"site_dark":"incomplete"}}"#
+        )
+        .err()
+        .unwrap()
+        .contains("accent"));
+        assert_eq!(
+            render_named_to_png(source, "scene"),
+            render_named_to_png_with_options(source, "scene", "{}").unwrap()
+        );
     }
 
     #[test]

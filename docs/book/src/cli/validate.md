@@ -21,6 +21,7 @@ pxl validate [OPTIONS] [FILES]...
 | `--stdin` | Read input from stdin |
 | `--strict` | Treat warnings as errors |
 | `--json` | Output as JSON |
+| `--palette FROM=TO` | Check a named palette replacement; repeat for multiple swaps |
 
 ## Description
 
@@ -162,3 +163,14 @@ The sprite uses a palette that doesn't exist in the file or includes.
 - [fmt](fmt.md) - Format files for consistent style
 - [suggest](suggest.md) - Get fix suggestions for errors
 - [explain](explain.md) - Get detailed explanations of objects
+
+## Validate a replacement palette
+
+```bash
+pxl validate themes.pxl --palette site_dark=site_light
+```
+
+Unknown FROM or TO names fail validation. The replacement must supply every token
+used by sprites and their variants, including those referenced by compositions.
+Missing tokens are listed by name and cause a nonzero exit, as they do during
+rendering. Unused colors in FROM do not require matching entries in TO.

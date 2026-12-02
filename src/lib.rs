@@ -76,9 +76,12 @@ pub mod path;
 pub mod prime;
 pub mod region_transform;
 pub mod registry;
+pub mod render_options;
 pub mod renderer;
 pub mod resolve_imports;
 pub mod scaffold;
+#[cfg(any(feature = "wasm", feature = "python"))]
+mod scene;
 pub mod shapes;
 pub mod spritesheet;
 pub mod state;
