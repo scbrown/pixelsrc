@@ -200,21 +200,17 @@ fn straight_closed_regions_match_legacy_polygon_pixels() {
         "M-2.5 2.5 13.5 6.5 5.5 13.5z",
         "M2e0 2E0 13 6 5 13z",
     ] {
-        let vertices = parse_path(path).unwrap();
-        let polygon: RegionDef =
-            serde_json::from_value(serde_json::json!({"polygon": vertices})).unwrap();
+        let vertices = parse_path(path)
+            .unwrap()
+            .into_iter()
+            .map(|[x, y]| (x as i32, y as i32))
+            .collect::<Vec<_>>();
+        let expected = crate::shapes::rasterize_polygon(&vertices);
         for fill_rule in ["nonzero", "evenodd"] {
             let region: RegionDef =
                 serde_json::from_value(serde_json::json!({"path": path, "fill-rule": fill_rule}))
                     .unwrap();
             let mut warnings = Vec::new();
-            let expected = crate::structured::rasterize_region(
-                &polygon,
-                &Default::default(),
-                16,
-                16,
-                &mut warnings,
-            );
             let actual = crate::structured::rasterize_region(
                 &region,
                 &Default::default(),
