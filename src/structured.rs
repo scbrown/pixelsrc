@@ -111,6 +111,18 @@ pub fn rasterize_region(
             }
             pixels = thickened;
         }
+    } else if let Some(points) = &region.polyline {
+        let subpath = crate::path::Subpath {
+            vertices: points.iter().map(|[x, y]| [*x as f32, *y as f32]).collect(),
+            closed: false,
+        };
+        pixels = crate::path::rasterize_subpaths(
+            &[subpath],
+            false,
+            region.thickness.unwrap_or(1),
+            canvas_width,
+            canvas_height,
+        );
     } else if let Some([x, y, w, h]) = region.rect {
         let round = region.round.unwrap_or(0);
         pixels = rasterize_rounded_rect(x as i32, y as i32, w as i32, h as i32, round);
