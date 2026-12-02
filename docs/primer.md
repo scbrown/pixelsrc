@@ -100,7 +100,10 @@ references are errors. For a reflection about a ground line use
 `{from:'body', origin:[0,8], transform:'scaleY(-1)'}`.
 
 ```json5
-shadow: {from:'body', origin:[0,8], transform:'scaleY(-0.72) skewX(-27deg)', z:0}
+{type:'sprite',name:'derived',size:[16,16],palette:{body:'gold',shadow:'#333'},regions:{
+  body:{rect:[4,2,6,6],z:1},
+  shadow:{from:'body',origin:[0,8],transform:'scaleY(-0.72) skewX(-27deg)',z:0},
+}}
 ```
 
 `origin` defaults to `[0,0]` and fixes the transform pivot. Derived regions accept
