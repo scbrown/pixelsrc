@@ -98,6 +98,30 @@ pub fn render_to_rgba(pxl: &str) -> RenderResult {
     }
 }
 
+/// Render a sprite, variant or composition by name with optional palette replacements.
+#[pyfunction]
+#[pyo3(signature = (pxl, name, *, palette=None))]
+pub fn render(
+    pxl: &str,
+    name: &str,
+    palette: Option<std::collections::BTreeMap<String, String>>,
+) -> PyResult<RenderResult> {
+    let mut parsed = parse_stream(Cursor::new(pxl));
+    let options = crate::render_options::RenderOptions { palette: palette.unwrap_or_default() };
+    options.apply(&mut parsed.objects).map_err(pyo3::exceptions::PyValueError::new_err)?;
+    let warnings = parsed.warnings.iter().map(|w| w.message.clone()).collect();
+    let scene = crate::scene::prepare_scene(parsed.objects, warnings);
+    let mut warnings = scene.warnings.clone();
+    let image = crate::scene::render_named(&scene, name, &mut warnings)
+        .ok_or_else(|| pyo3::exceptions::PyValueError::new_err(warnings.join("; ")))?;
+    Ok(RenderResult {
+        width: image.width(),
+        height: image.height(),
+        pixels: image.into_raw(),
+        warnings,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

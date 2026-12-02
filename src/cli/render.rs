@@ -27,6 +27,7 @@ use super::{EXIT_ERROR, EXIT_INVALID_ARGS, EXIT_SUCCESS};
 /// Execute the render command
 #[allow(clippy::too_many_arguments)]
 pub fn run_render(
+    palette: &[String],
     inputs: &[PathBuf],
     output: Option<&std::path::Path>,
     sprite_filter: Option<&str>,
@@ -204,6 +205,13 @@ pub fn run_render(
         return ExitCode::from(EXIT_ERROR);
     }
 
+    let options = match crate::render_options::RenderOptions::from_palette_args(palette) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("Error: {error}");
+            return ExitCode::from(EXIT_ERROR);
+        }
+    };
     // Build local palette registry and sprite registry, and collect sprites, animations, and compositions
     let mut local_palette_registry = PaletteRegistry::new();
     let mut local_sprite_registry = SpriteRegistry::new();
@@ -325,6 +333,20 @@ pub fn run_render(
         project_registry.as_ref().map(|r| &r.palettes).unwrap_or(&local_palette_registry);
     let sprite_registry =
         project_registry.as_ref().map(|r| &r.sprites).unwrap_or(&local_sprite_registry);
+
+    let swapped_registry;
+    let registry = if options.palette.is_empty() {
+        registry
+    } else {
+        swapped_registry = match options.palettes_for(registry, sprite_registry) {
+            Ok(registry) => registry,
+            Err(error) => {
+                eprintln!("Error: {error}");
+                return ExitCode::from(EXIT_ERROR);
+            }
+        };
+        &swapped_registry
+    };
 
     // Get the input file's parent directory for resolving includes
     let input_dir = input.parent().unwrap_or(std::path::Path::new("."));

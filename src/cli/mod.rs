@@ -83,6 +83,9 @@ pub enum Commands {
     },
     /// Render sprites from a Pixelsrc file to PNG
     Render {
+        /// Replace a named palette (repeatable FROM=TO)
+        #[arg(long)]
+        palette: Vec<String>,
         /// Input files or directories (.pxl or .jsonl), loaded in argument order
         #[arg(required = true, num_args = 1..)]
         input: Vec<PathBuf>,
@@ -291,6 +294,9 @@ pub enum Commands {
 
     /// Validate pixelsrc files for common mistakes
     Validate {
+        /// Check replacement palettes for every used token (repeatable FROM=TO)
+        #[arg(long)]
+        palette: Vec<String>,
         /// Files to validate (omit if using --stdin)
         #[arg(required_unless_present = "stdin")]
         files: Vec<PathBuf>,
@@ -619,6 +625,7 @@ pub fn run() -> ExitCode {
     match cli.command {
         Commands::Extract { input, name, json } => extract::run_extract(&input, &name, json),
         Commands::Render {
+            palette,
             input,
             output,
             sprite,
@@ -645,6 +652,7 @@ pub fn run() -> ExitCode {
             origin,
             fps,
         } => render::run_render(
+            &palette,
             &input,
             output.as_deref(),
             sprite.as_deref(),
@@ -699,8 +707,8 @@ pub fn run() -> ExitCode {
         }
         Commands::Fmt { files, check, stdout } => validate::run_fmt(&files, check, stdout),
         Commands::Prime { brief, section } => info::run_prime(brief, section.as_deref()),
-        Commands::Validate { files, stdin, strict, json } => {
-            validate::run_validate(&files, stdin, strict, json)
+        Commands::Validate { files, stdin, strict, json, palette } => {
+            validate::run_validate(&files, stdin, strict, json, &palette)
         }
         Commands::AgentVerify {
             stdin,
