@@ -201,7 +201,16 @@ that a drawing looks right.
 `pxl agent-verify < file.pxl` provides agent-oriented verification.
 `pxl mask file.pxl --list --json` lists assets, and
 `pxl mask file.pxl --sprite coin --count --json` inspects token coverage.
-`pxl import image.png -o output.pxl` imports an image.
+`pxl import image.png -o output.pxl` imports a PNG image.
+`pxl import icon.svg --size 32x24 -o icon.pxl` imports SVG geometry, scaled from
+its viewBox (or width/height) and snapped to the pixel grid. SVG input is detected
+by extension or XML content; omitted `--size` uses the source dimensions.
+Fills become palette tokens named by id, then class, then a stable generated name.
+Groups preserve document order and inherit fill and transforms (translate, scale,
+rotate, matrix). Inline fill styles and CSS color values are supported. Unfilled
+strokes become open paths or polylines. Unsupported elements, including gradients,
+text, filters, masks, clipPath, use, image, stylesheets, and unknown tags, are
+reported individually on stderr; supported content still imports.
 
 ### Project Builds
 

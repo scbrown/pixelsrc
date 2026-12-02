@@ -177,14 +177,18 @@ pub enum Commands {
         #[arg(long)]
         fps: Option<u32>,
     },
-    /// Import a PNG image and convert to Pixelsrc format
+    /// Import a PNG or SVG image and convert to Pixelsrc format
     Import {
-        /// Input PNG file to convert
+        /// Input PNG or SVG file to convert
         input: PathBuf,
 
         /// Output file (default: {input}.jsonl, use .pxl extension for new format)
         #[arg(short, long)]
         output: Option<PathBuf>,
+
+        /// SVG output dimensions, for example 32x24
+        #[arg(long)]
+        size: Option<String>,
 
         /// Maximum number of colors in the palette (2-256, default: 16)
         #[arg(long, default_value = "16")]
@@ -663,6 +667,7 @@ pub fn run() -> ExitCode {
             confidence,
             hints,
             no_shapes,
+            size,
         } => import::run_import(
             &input,
             output.as_deref(),
@@ -672,6 +677,7 @@ pub fn run() -> ExitCode {
             confidence,
             hints,
             !no_shapes,
+            size.as_deref(),
         ),
         Commands::Prompts { template } => info::run_prompts(template.as_deref()),
         Commands::Palettes { action } => info::run_palettes(action),

@@ -15,6 +15,7 @@ pub fn run_import(
     confidence: f64,
     hints: bool,
     shapes: bool,
+    size: Option<&str>,
 ) -> ExitCode {
     // Validate max_colors
     if !(2..=256).contains(&max_colors) {
@@ -32,6 +33,35 @@ pub fn run_import(
     let name = sprite_name
         .map(String::from)
         .unwrap_or_else(|| input.file_stem().unwrap_or_default().to_string_lossy().to_string());
+
+    let bytes = match std::fs::read(input) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            eprintln!("Error: {error}");
+            return ExitCode::from(EXIT_ERROR);
+        }
+    };
+    if crate::import::svg::is_svg(input, &bytes) {
+        let result = (|| {
+            let source = std::str::from_utf8(&bytes).map_err(|e| e.to_string())?;
+            let result = crate::import::svg::import_svg(source, &name, size)?;
+            for warning in &result.skipped {
+                eprintln!("{warning}");
+            }
+            let destination =
+                output.map(PathBuf::from).unwrap_or_else(|| input.with_extension("pxl"));
+            std::fs::write(&destination, result.jsonl).map_err(|e| e.to_string())?;
+            println!("Imported: {}", destination.display());
+            Ok::<_, String>(())
+        })();
+        return match result {
+            Ok(()) => ExitCode::from(EXIT_SUCCESS),
+            Err(error) => {
+                eprintln!("Error: {error}");
+                ExitCode::from(EXIT_ERROR)
+            }
+        };
+    }
 
     // Import the PNG with analysis options
     let options = crate::import::ImportOptions {

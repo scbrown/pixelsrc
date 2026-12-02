@@ -1,6 +1,6 @@
 # import
 
-Import a PNG image and convert it to Pixelsrc format.
+Import a PNG or SVG image and convert it to Pixelsrc format.
 
 ## Usage
 
@@ -12,13 +12,14 @@ pxl import [OPTIONS] <INPUT>
 
 | Argument | Description |
 |----------|-------------|
-| `<INPUT>` | Input PNG file to convert |
+| `<INPUT>` | Input PNG or SVG file to convert |
 
 ## Options
 
 | Option | Description |
 |--------|-------------|
 | `-o, --output <OUTPUT>` | Output file (default: `{input}.jsonl`, use `.pxl` extension for new format) |
+| `--size <WxH>` | SVG output dimensions (default: source viewBox or width/height) |
 | `--max-colors <MAX_COLORS>` | Maximum number of colors in the palette (2-256, default: 16) |
 | `-n, --name <NAME>` | Name for the generated sprite (default: derived from filename) |
 
@@ -132,3 +133,29 @@ For best results:
 - [render](render.md) - Render sprites back to PNG
 - [palettes](palettes.md) - Use built-in palettes instead of importing colors
 - [new](new.md) - Create new sprites from templates
+
+## SVG input
+
+```bash
+pxl import icon.svg --size 32x24 -o icon.pxl
+```
+
+SVG is detected by extension or XML content. Output defaults to `icon.pxl`.
+`--size` stretches the viewBox (or width/height) to the requested grid, rounding
+coordinates to the nearest pixel. PNG import options and output remain unchanged;
+`--max-colors`, analysis, hints and shape detection apply to PNG input.
+
+Rectangles, circles, ellipses, polygons, polylines, lines and paths become regions.
+Axis aligned primitives retain SVG object forms; rotated primitives become paths.
+The existing full SVG path parser handles curves and arcs. Distinct CSS fill
+colors become palette tokens, named from the first element's id, class, or a
+stable generated name. Repeated colors share a token and preserve occlusion.
+Inline styles override attributes; groups inherit paint and transforms.
+Translate, scale, rotate (including a center), and matrix compose through nested
+groups. `fill="none"` uses stroke paint and stroke-width when available.
+
+Every unsupported element is reported on stderr as `Skipped <element id="...">:
+reason`. Gradients, text, filters, masks, clipPath, use, image, CSS stylesheets,
+unknown tags, unsupported transforms and unsupported numeric units are skipped.
+Elements using filters, masks or clipping are skipped with a diagnostic. Import
+continues for the remaining geometry. External resources are never loaded.
