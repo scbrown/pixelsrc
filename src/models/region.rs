@@ -410,5 +410,5 @@ fn parse_svg_points(points: &str) -> Result<Vec<[u32; 2]>, String> {
     if values.len() % 2 != 0 {
         return Err("polygon points require coordinate pairs".into());
     }
-    Ok(values.chunks_exact(2).map(|p| [p[0], p[1]]).collect())
+    Ok(values.as_chunks::<2>().0.to_vec())
 }
