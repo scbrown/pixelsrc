@@ -9,21 +9,13 @@
 #![cfg(feature = "mcp")]
 
 use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
 /// Get the path to the pxl binary (must be built with --features mcp).
 fn pxl_binary() -> PathBuf {
-    let release = Path::new("target/release/pxl");
-    if release.exists() {
-        return release.to_path_buf();
-    }
-    let debug = Path::new("target/debug/pxl");
-    if debug.exists() {
-        return debug.to_path_buf();
-    }
-    panic!("pxl binary not found. Run `cargo build --features mcp` first.");
+    PathBuf::from(env!("CARGO_BIN_EXE_pxl"))
 }
 
 /// A lightweight MCP client that talks to a `pxl mcp` subprocess.

@@ -9,18 +9,7 @@ use std::process::Command;
 
 /// Get the path to the pxl binary
 fn pxl_binary() -> PathBuf {
-    // Try release first, then debug
-    let release = Path::new("target/release/pxl");
-    if release.exists() {
-        return release.to_path_buf();
-    }
-
-    let debug = Path::new("target/debug/pxl");
-    if debug.exists() {
-        return debug.to_path_buf();
-    }
-
-    panic!("pxl binary not found. Run 'cargo build' first.");
+    PathBuf::from(env!("CARGO_BIN_EXE_pxl"))
 }
 
 /// Get all .jsonl files in a directory

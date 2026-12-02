@@ -5,24 +5,14 @@
 //! the `--no-project` flag.
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Command;
 
 use tempfile::TempDir;
 
 /// Get the path to the pxl binary
 fn pxl_binary() -> PathBuf {
-    let release = Path::new("target/release/pxl");
-    if release.exists() {
-        return release.to_path_buf();
-    }
-
-    let debug = Path::new("target/debug/pxl");
-    if debug.exists() {
-        return debug.to_path_buf();
-    }
-
-    panic!("pxl binary not found. Run 'cargo build' first.");
+    PathBuf::from(env!("CARGO_BIN_EXE_pxl"))
 }
 
 /// Create a project with pxl.toml, a palette file, and a sprite file that references it.

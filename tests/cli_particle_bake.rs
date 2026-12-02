@@ -9,15 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 fn pxl_binary() -> PathBuf {
-    let release = Path::new("target/release/pxl");
-    if release.exists() {
-        return release.to_path_buf();
-    }
-    let debug = Path::new("target/debug/pxl");
-    if debug.exists() {
-        return debug.to_path_buf();
-    }
-    panic!("pxl binary not found. Run 'cargo build' first.");
+    PathBuf::from(env!("CARGO_BIN_EXE_pxl"))
 }
 
 const PARTICLE_PXL: &str = r##"{ type: "palette", name: "ember_pal", colors: { _: "transparent", ember: "#FFB23E" } }
