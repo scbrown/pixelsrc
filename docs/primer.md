@@ -226,3 +226,27 @@ Run `pxl build` from the directory containing `pxl.toml`.
 Generate source, validate, render, inspect, then iterate. Inspect silhouettes,
 palette discipline, stray pixels and lighting consistently. Prefer small
 changes and frequent renders over judging a large source dump without images.
+
+
+### SVG shape spellings
+
+Array spellings remain supported. SVG attribute objects are equivalent:
+
+| Array form | SVG form |
+|---|---|
+| `rect: [2,4,12,8], round: 2` | `rect: {x:2, y:4, width:12, height:8, rx:2}` |
+| `circle: [5,6,1]` | `circle: {cx:5, cy:6, r:1}` |
+| `ellipse: [8,10,5,3]` | `ellipse: {cx:8, cy:10, rx:5, ry:3}` |
+| `line: [[12,10],[14,8],[15,9]], thickness: 1` | `polyline: [[12,10],[14,8],[15,9]], "stroke-width": 1` |
+| `polygon: [[4,0],[8,0],[6,3]]` | `polygon: "4,0 8,0 6,3"` |
+
+Coordinates and dimensions use the same nonnegative integers as arrays.
+Rectangle `rx` is optional and maps to `round`; an explicit region `round`
+takes precedence. All other object attributes are required. Unknown attributes
+are errors listing the accepted names. Polygon strings accept comma and/or
+whitespace separators between coordinate pairs.
+
+Polylines are open strokes, with the same joins, caps and clipping as open SVG
+paths. `stroke-width` maps to `thickness` (default 1); specifying both is an
+error. `pxl fmt` preserves object versus array shapes, polygon strings, and the
+`stroke-width` spelling, including inside compound shapes.
