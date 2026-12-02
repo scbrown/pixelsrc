@@ -189,6 +189,9 @@ fn parse_svg(text: &str) -> Result<BezPath, PathError> {
         let relative = command.is_ascii_lowercase();
         let upper = command.to_ascii_uppercase();
         let origin = current;
+        if previous == 'Z' && !matches!(upper, 'M' | 'Z') {
+            path.move_to(current);
+        }
         match upper {
             'M' => {
                 current = reader.point(relative, current)?;

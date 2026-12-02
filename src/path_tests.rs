@@ -189,3 +189,24 @@ fn region_paths_use_subpaths_and_thickness() {
         crate::structured::rasterize_region(&region, &Default::default(), 16, 16, &mut warnings);
     assert!(!output.contains(&(7, 7)));
 }
+
+#[test]
+fn drawing_after_close_starts_at_closed_origin() {
+    assert_eq!(
+        parse_subpaths("M1 1H5V5Z L8 1").unwrap(),
+        parse_subpaths("M1 1H5V5Z M1 1L8 1").unwrap()
+    );
+}
+
+#[test]
+fn arc_degeneracies_and_sweep() {
+    assert_eq!(parse_path("M1 1A0 5 0 0 1 8 8").unwrap(), vec![[1., 1.], [8., 8.]]);
+    assert_eq!(parse_path("M1 1A5 5 0 1 1 1 1").unwrap(), vec![[1., 1.]]);
+    assert_ne!(pixels("M2 8A6 6 0 0 0 14 8Z"), pixels("M2 8A6 6 0 0 1 14 8Z"));
+    for flags in ["0 0", "0 1", "1 0", "1 1"] {
+        let path = format!("M2 8A3 5 45 {flags} 14 8Z");
+        let vertices = parse_path(&path).unwrap();
+        assert_eq!(*vertices.last().unwrap(), [14., 8.]);
+        assert_eq!(vertices, parse_path(&path).unwrap());
+    }
+}
