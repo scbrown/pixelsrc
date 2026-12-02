@@ -198,10 +198,16 @@ fn geometry(n: Node<'_, '_>, t: Affine, stroke: bool) -> Result<Value, String> {
             if points.len() < 4 || points.len() % 2 != 0 {
                 return Err("invalid points".into());
             }
-            let vertices: Vec<_> = points.chunks_exact(2).map(|p| point(t, p[0], p[1])).collect();
+            let vertices: Vec<_> =
+                points.as_chunks::<2>().0.iter().map(|p| point(t, p[0], p[1])).collect();
             if vertices.iter().flatten().any(|v| *v < 0.0) {
                 let path = crate::path::Subpath {
-                    vertices: points.chunks_exact(2).map(|p| [p[0] as f32, p[1] as f32]).collect(),
+                    vertices: points
+                        .as_chunks::<2>()
+                        .0
+                        .iter()
+                        .map(|p| [p[0] as f32, p[1] as f32])
+                        .collect(),
                     closed: tag == "polygon",
                 };
                 return Ok(path_shape(vec![path], t, stroke || tag != "polygon"));
