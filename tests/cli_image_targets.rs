@@ -98,7 +98,7 @@ fn builds_three_scales_and_caches_each_target() {
     .unwrap();
     let output = build(root);
     success(&output);
-    assert!(!String::from_utf8_lossy(&output.stdout).contains("skipped"));
+    assert!(String::from_utf8_lossy(&output.stdout).contains("3 built, 0 skipped"));
 }
 
 #[test]

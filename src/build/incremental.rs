@@ -636,7 +636,7 @@ mod tests {
         );
 
         let mut build = IncrementalBuild::new(ctx).with_save_manifest(false);
-        let result = build.execute_target(&target).unwrap();
+        let result = build.execute_target(&target, &[]).unwrap();
 
         assert!(result.status.is_failure());
     }
