@@ -165,10 +165,24 @@ pub fn run_fmt(files: &[PathBuf], check: bool, stdout_mode: bool) -> ExitCode {
 }
 
 /// Execute the validate command
-pub fn run_validate(files: &[PathBuf], stdin: bool, strict: bool, json: bool) -> ExitCode {
+pub fn run_validate(
+    files: &[PathBuf],
+    stdin: bool,
+    strict: bool,
+    json: bool,
+    palette: &[String],
+) -> ExitCode {
     use crate::config::loader::find_config_from;
     use std::io::{self, BufRead};
 
+    let options = match crate::render_options::RenderOptions::from_palette_args(palette) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("Error: {error}");
+            return ExitCode::from(EXIT_ERROR);
+        }
+    };
+    let mut swap_objects = Vec::new();
     let mut validator = Validator::new();
 
     if stdin {
@@ -177,7 +191,14 @@ pub fn run_validate(files: &[PathBuf], stdin: bool, strict: bool, json: bool) ->
         for (line_idx, line_result) in stdin_handle.lock().lines().enumerate() {
             let line_number = line_idx + 1;
             match line_result {
-                Ok(line) => validator.validate_line(line_number, &line),
+                Ok(line) => {
+                    if !options.palette.is_empty() {
+                        swap_objects.extend(
+                            crate::parser::parse_stream(std::io::Cursor::new(&line)).objects,
+                        );
+                    }
+                    validator.validate_line(line_number, &line);
+                }
                 Err(e) => {
                     eprintln!("Error reading stdin at line {}: {}", line_number, e);
                     return ExitCode::from(EXIT_ERROR);
@@ -201,6 +222,18 @@ pub fn run_validate(files: &[PathBuf], stdin: bool, strict: bool, json: bool) ->
             }
         }
 
+        if !options.palette.is_empty() {
+            for path in files {
+                match std::fs::read_to_string(path) {
+                    Ok(text) => swap_objects
+                        .extend(crate::parser::parse_stream(std::io::Cursor::new(text)).objects),
+                    Err(error) => {
+                        eprintln!("Error: {error}");
+                        return ExitCode::from(EXIT_ERROR);
+                    }
+                }
+            }
+        }
         // Try project-aware import validation
         // Look for pxl.toml to find project context
         if let Some(first_file) = files.first() {
@@ -225,6 +258,14 @@ pub fn run_validate(files: &[PathBuf], stdin: bool, strict: bool, json: bool) ->
         }
     }
 
+    if let Err(error) = options.apply(&mut swap_objects) {
+        if json {
+            println!("{}", serde_json::json!({"valid": false, "errors": [{"message": error}]}));
+        } else {
+            eprintln!("Error: {error}");
+        }
+        return ExitCode::from(EXIT_ERROR);
+    }
     let issues = validator.into_issues();
     let error_count = issues.iter().filter(|i| matches!(i.severity, Severity::Error)).count();
     let warning_count = issues.iter().filter(|i| matches!(i.severity, Severity::Warning)).count();

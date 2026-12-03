@@ -134,6 +134,9 @@ impl IncrementalBuild {
 
     /// Check if a target needs to be rebuilt.
     pub fn needs_rebuild(&self, target: &BuildTarget) -> Result<bool, ManifestError> {
+        if self.context.config().atlases.get(&target.name).is_some_and(|a| !a.palette.is_empty()) {
+            return Ok(true);
+        }
         if self.force {
             return Ok(true);
         }
@@ -271,6 +274,11 @@ impl IncrementalBuild {
 
     /// Build an atlas target.
     fn build_atlas(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
+        if self.context.config().atlases.get(&target.name).is_some_and(|a| !a.palette.is_empty()) {
+            let pipeline = crate::build::BuildPipeline::new(self.context.clone());
+            let registry = pipeline.load_project_registry().map_err(|e| e.to_string())?;
+            return pipeline.build_atlas(target, registry.as_ref());
+        }
         for source in &target.sources {
             if !source.exists() {
                 return Err(format!("Source file not found: {}", source.display()));

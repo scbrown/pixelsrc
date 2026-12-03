@@ -211,6 +211,9 @@ fn default_padding() -> u32 {
 /// Atlas configuration for sprite packing
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AtlasConfig {
+    /// Named palette replacements applied to this build target.
+    #[serde(default)]
+    pub palette: std::collections::BTreeMap<String, String>,
     /// Glob patterns for sprite sources
     pub sources: Vec<String>,
     /// Maximum atlas dimensions [width, height]

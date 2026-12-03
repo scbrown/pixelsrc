@@ -195,3 +195,37 @@ See the [format specification](../format/sprite.md) for complete details on the 
 - [import](import.md) - Convert PNG images to Pixelsrc format
 - [show](show.md) - Preview sprites in terminal
 - [build](build.md) - Build multiple assets according to project config
+
+## Palette swaps at render time
+
+Keep geometry shared between themes and replace named palettes when rendering:
+
+```bash
+pxl render themes.pxl -c scene --palette site_dark=site_light -o light.png
+pxl validate themes.pxl --palette site_dark=site_light
+```
+
+Repeat `--palette FROM=TO` for several replacements. Swaps are simultaneous, so
+`--palette a=b --palette b=a` exchanges two palettes. Variants and composition
+layers inherit the swapped colors; explicit variant color overrides still apply.
+Unknown source or destination palette names are errors. Both render and validate
+reject a replacement missing a used token and list the missing token names.
+Unused palette entries need not exist in the replacement. Omitting the option
+preserves the original output.
+
+An atlas build target in `pxl.toml` accepts the same mapping:
+
+```toml
+[atlases.light]
+sources = ["*.pxl"]
+palette = { site_dark = "site_light" }
+```
+
+Run `pxl build` to render the configured target. Targets with palette swaps are
+rebuilt so changes to the mapping cannot reuse stale output.
+
+Embedded callers use `render_named_to_rgba_with_options(source, "scene",
+'{"palette":{"site_dark":"site_light"}}')` (WASM), or
+`pixelsrc.render(source, "scene", palette={"site_dark": "site_light"})` (Python).
+WASM also provides `render_named_to_png_with_options`; Python registries accept
+`registry.render("variant", palette={"site_dark": "site_light"})`.
