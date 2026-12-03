@@ -341,3 +341,10 @@ Embedded callers use `render_named_to_rgba_with_options(source, "scene",
 `pixelsrc.render(source, "scene", palette={"site_dark": "site_light"})` (Python).
 WASM also provides `render_named_to_png_with_options`; Python registries accept
 `registry.render("variant", palette={"site_dark": "site_light"})`.
+
+## Python generators
+
+Use `pixelsrc.Document` to build canonical `.pxl` with named palettes, region
+sprites, positioned compositions, and timed animation frames. The
+[Python guide](book/src/integrations/python.md) contains complete runnable
+examples, bitmap rect merging, reuse with source/variants, and validation.

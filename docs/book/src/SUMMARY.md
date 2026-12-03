@@ -69,6 +69,7 @@
 
 # Integrations
 
+- [Python](integrations/python.md)
 - [WASM Module](integrations/wasm.md)
 - [Obsidian Plugin](integrations/obsidian.md)
 - [Web Editor](integrations/web-editor.md)

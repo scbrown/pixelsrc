@@ -393,3 +393,5 @@ class Registry:
     def render_all(self) -> dict[str, bytes]:
         """Render all sprites and return a dict mapping sprite name to PNG bytes."""
         ...
+
+from pixelsrc.builder import Animation as Animation, Composition as Composition, Document as Document, Palette as Palette, Sprite as Sprite
