@@ -72,7 +72,10 @@ fn every_primer_format_example_validates_and_renders() {
                     .arg("-o")
                     .arg(&path);
                 if animation {
-                    command.arg("--gif");
+                    let requires_ms = value["frame_durations"].as_array().is_some_and(|delays| {
+                        delays.iter().any(|delay| delay.as_u64().is_some_and(|ms| ms % 10 != 0))
+                    });
+                    command.arg(if requires_ms { "--apng" } else { "--gif" });
                 }
                 let output = command.output().unwrap();
                 let stdout = String::from_utf8_lossy(&output.stdout);
