@@ -13,14 +13,6 @@ on:
       - '.github/workflows/browser-tests.yml'
   pull_request:
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'tests/fixtures/wasm_project/**'
-      - 'docs/book/**'
-      - 'wasm/**'
-      - '.github/workflows/browser-tests.yml'
   workflow_dispatch:
 
 # Cancel superseded PR runs; pushes to main (which can publish) always finish.
@@ -29,7 +21,37 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Required checks must report on every pull request: a path filter on the
+  # trigger leaves them missing, and branch protection then blocks the PR
+  # forever. Decide relevance here instead; unrelated PRs pass cheaply.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A pull_request checkout is the merge commit; its first parent is the base.
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -qE '^(src/|wasm/|docs/book/|tests/fixtures/wasm_project/|Cargo\.(toml|lock)$|\.github/workflows/browser-tests\.yml$)'; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=false (no browser-test paths changed)"
+            echo relevant=false >> "$GITHUB_OUTPUT"
+          fi
+
   browser-tests:
+    needs: changes
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -38,36 +60,44 @@ jobs:
 
     steps:
       - name: Checkout
+        if: needs.changes.outputs.relevant == 'true'
         uses: actions/checkout@v4
 
       - name: Setup Node.js
+        if: needs.changes.outputs.relevant == 'true'
         uses: actions/setup-node@v4
         with:
           node-version: '20'
 
       - name: Setup Rust
+        if: needs.changes.outputs.relevant == 'true'
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
 
       - name: Install wasm-pack
+        if: needs.changes.outputs.relevant == 'true'
         run: cargo install wasm-pack
 
       - name: Build WASM module
+        if: needs.changes.outputs.relevant == 'true'
         run: npm run build
         working-directory: wasm
 
       - name: Install mdBook
+        if: needs.changes.outputs.relevant == 'true'
         run: |
           mkdir -p ~/.local/bin
           curl -sSL https://github.com/rust-lang/mdBook/releases/download/v0.4.40/mdbook-v0.4.40-x86_64-unknown-linux-gnu.tar.gz | tar -xz -C ~/.local/bin
           echo "$HOME/.local/bin" >> $GITHUB_PATH
 
       - name: Build documentation
+        if: needs.changes.outputs.relevant == 'true'
         run: mdbook build
         working-directory: docs/book
 
       - name: Prepare shared-project browser fixture and CLI reference
+        if: needs.changes.outputs.relevant == 'true'
         run: |
           mkdir -p docs/book/book/html/project-pkg docs/book/book/html/project-fixture
           cp wasm/pkg/* docs/book/book/html/project-pkg/
@@ -76,12 +106,14 @@ jobs:
           cargo run --no-default-features -- render docs/book/book/html/project-fixture/all.pxl -c page -o docs/book/book/html/project-fixture/expected.png
 
       - name: Install Playwright
+        if: needs.changes.outputs.relevant == 'true'
         run: |
           npm init -y
           npm install @playwright/test
           npx playwright install ${{ matrix.browser }} --with-deps
 
       - name: Create browser test
+        if: needs.changes.outputs.relevant == 'true'
         run: |
           mkdir -p tests
           cat > tests/browser-compatibility.spec.js << 'EOF'
@@ -223,17 +255,23 @@ jobs:
           EOF
 
       - name: Install serve
+        if: needs.changes.outputs.relevant == 'true'
         run: npm install serve
 
       - name: Run browser tests
+        if: needs.changes.outputs.relevant == 'true'
         run: npx playwright test tests/browser-compatibility.spec.js --browser=${{ matrix.browser }}
         env:
           CI: true
 
       - name: Upload test results
+        if: always() && needs.changes.outputs.relevant == 'true'
         uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: playwright-results-${{ matrix.browser }}
           path: test-results/
           retention-days: 7
+
+      - name: No relevant changes
+        if: needs.changes.outputs.relevant != 'true'
+        run: echo "No browser-test paths changed; the check passes without running."

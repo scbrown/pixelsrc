@@ -12,10 +12,6 @@ on:
       - 'v*'
   pull_request:
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'Cargo.toml'
-      - 'wasm/**'
   workflow_dispatch:
 
 permissions:
@@ -28,7 +24,38 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Required checks must report on every pull request: a path filter on the
+  # trigger leaves them missing, and branch protection then blocks the PR
+  # forever. Decide relevance here instead; unrelated PRs pass cheaply.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      relevant: ${{ steps.filter.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - id: filter
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # A pull_request checkout is the merge commit; its first parent is the base.
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          printf '%s\n' "$changed"
+          if printf '%s\n' "$changed" | grep -qE '^(src/|wasm/|Cargo\.toml$|\.github/workflows/wasm\.yml$)'; then
+            echo relevant=true >> "$GITHUB_OUTPUT"
+          else
+            echo "relevant=false (no WASM paths changed)"
+            echo relevant=false >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: changes
+    if: needs.changes.outputs.relevant == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
