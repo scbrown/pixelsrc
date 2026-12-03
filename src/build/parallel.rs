@@ -373,12 +373,10 @@ impl ParallelBuild {
 
     /// Build an animation preview target.
     fn build_animation_preview(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        for source in &target.sources {
-            if !source.exists() {
-                return Err(format!("Source file not found: {}", source.display()));
-            }
-        }
-        Ok(vec![target.output.clone()])
+        crate::animated_output::build_preview(
+            target,
+            self.context.config().animations.preview_scale,
+        )
     }
 
     /// Build an export target.
@@ -702,8 +700,16 @@ mod tests {
     #[test]
     fn test_run_plan_with_dependencies() {
         let (temp, ctx) = create_test_context();
-        let walk_src = create_test_file(temp.path(), "src/pxl/walk.pxl", "walk content");
-        let run_src = create_test_file(temp.path(), "src/pxl/run.pxl", "run content");
+        let animation_source = r##"{type:"palette",name:"p",colors:{x:"#ff000080"}}
+{type:"sprite",name:"a",size:[1,1],palette:"p",regions:{x:{rect:[0,0,1,1]}}}
+{type:"animation",name:"walk",frames:["a","a"],duration:100}
+"##;
+        let walk_src = create_test_file(temp.path(), "src/pxl/walk.pxl", animation_source);
+        let run_src = create_test_file(
+            temp.path(),
+            "src/pxl/run.pxl",
+            &animation_source.replace("walk", "run"),
+        );
 
         let mut plan = BuildPlan::new();
         plan.add_target(BuildTarget::animation(

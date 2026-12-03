@@ -31,6 +31,7 @@ indexmap = { version = "2", features = ["serde"] }
 json5 = "0.4"
 toml = "0.8"
 image = "0.24"
+png = "0.17"
 clap = { version = "4.0", features = ["derive"] }
 glob = "0.3"
 wasm-bindgen = { version = "0.2", optional = true }

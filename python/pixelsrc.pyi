@@ -393,3 +393,13 @@ class Registry:
     def render_all(self) -> dict[str, bytes]:
         """Render all sprites and return a dict mapping sprite name to PNG bytes."""
         ...
+
+
+def render_to_apng(source: str, animation: str) -> bytes:
+    """Render a frame-array animation to lossless APNG bytes; raises ValueError on error."""
+    ...
+
+
+def render_to_webp(source: str, animation: str) -> bytes:
+    """Render a frame-array animation to lossless animated WebP bytes; raises ValueError on error."""
+    ...

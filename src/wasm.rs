@@ -446,3 +446,27 @@ mod tests {
         assert!(result.is_empty());
     }
 }
+
+/// Render a named frame-array animation to lossless APNG bytes (empty on error).
+#[wasm_bindgen]
+pub fn render_to_apng(source: &str, animation: &str) -> Vec<u8> {
+    crate::animated_output::render_source(
+        source,
+        animation,
+        crate::animated_output::AnimationFormat::Apng,
+        1,
+    )
+    .unwrap_or_default()
+}
+
+/// Render a named frame-array animation to lossless animated WebP bytes (empty on error).
+#[wasm_bindgen]
+pub fn render_to_webp(source: &str, animation: &str) -> Vec<u8> {
+    crate::animated_output::render_source(
+        source,
+        animation,
+        crate::animated_output::AnimationFormat::Webp,
+        1,
+    )
+    .unwrap_or_default()
+}

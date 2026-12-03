@@ -115,8 +115,16 @@ pub enum Commands {
         scale: u8,
 
         /// Output as animated GIF (requires animation in input)
-        #[arg(long)]
+        #[arg(long, conflicts_with_all = ["apng", "webp", "spritesheet"])]
         gif: bool,
+
+        /// Output as lossless animated PNG with full alpha
+        #[arg(long, conflicts_with_all = ["gif", "webp", "spritesheet"])]
+        apng: bool,
+
+        /// Output as lossless animated WebP with full alpha
+        #[arg(long, conflicts_with_all = ["gif", "apng", "spritesheet"])]
+        webp: bool,
 
         /// Output as spritesheet (horizontal strip of all frames)
         #[arg(long)]
@@ -633,6 +641,8 @@ pub fn run() -> ExitCode {
             strict,
             scale,
             gif,
+            apng,
+            webp,
             spritesheet,
             emoji,
             animation,
@@ -660,6 +670,8 @@ pub fn run() -> ExitCode {
             strict,
             scale,
             gif,
+            apng,
+            webp,
             spritesheet,
             emoji,
             animation.as_deref(),

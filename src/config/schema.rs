@@ -246,6 +246,9 @@ pub struct AnimationsConfig {
     /// Generate preview GIFs
     #[serde(default)]
     pub preview: bool,
+    /// Preview container: gif (default), apng, or webp.
+    #[serde(default = "default_preview_format")]
+    pub preview_format: crate::animated_output::AnimationFormat,
     /// Scale factor for previews
     #[serde(default = "default_scale")]
     pub preview_scale: u32,
@@ -259,10 +262,15 @@ impl Default for AnimationsConfig {
         Self {
             sources: default_animation_sources(),
             preview: false,
+            preview_format: default_preview_format(),
             preview_scale: default_scale(),
             sheet_layout: SheetLayout::default(),
         }
     }
+}
+
+fn default_preview_format() -> crate::animated_output::AnimationFormat {
+    crate::animated_output::AnimationFormat::Gif
 }
 
 fn default_animation_sources() -> Vec<String> {

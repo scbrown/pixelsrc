@@ -38,11 +38,12 @@ pub fn render_gif_with_durations(
     loop_anim: bool,
     path: &Path,
 ) -> Result<(), OutputError> {
-    if frames.len() != durations_ms.len() || durations_ms.iter().any(|d| !(1..=655_350).contains(d))
+    if frames.len() != durations_ms.len()
+        || durations_ms.iter().any(|d| !(10..=655_350).contains(d) || d % 10 != 0)
     {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            "GIF requires one duration from 1 to 655350 milliseconds per frame",
+            "GIF requires one duration from 10 to 655350 milliseconds per frame in 10 ms increments",
         )
         .into());
     }

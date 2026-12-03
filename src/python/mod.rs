@@ -25,6 +25,8 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(import::import_png_analyzed, m)?)?;
     m.add_function(wrap_pyfunction!(render::render, m)?)?;
     m.add_function(wrap_pyfunction!(render::render_to_png, m)?)?;
+    m.add_function(wrap_pyfunction!(render::render_to_apng, m)?)?;
+    m.add_function(wrap_pyfunction!(render::render_to_webp, m)?)?;
     m.add_function(wrap_pyfunction!(render::render_to_rgba, m)?)?;
     m.add_function(wrap_pyfunction!(parse::parse, m)?)?;
     m.add_function(wrap_pyfunction!(parse::list_sprites, m)?)?;

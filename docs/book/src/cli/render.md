@@ -1,6 +1,6 @@
 # render
 
-Render sprites from a Pixelsrc file to PNG, GIF, or atlas formats.
+Render sprites from a Pixelsrc file to PNG, GIF, APNG, animated WebP, or atlas formats.
 
 ## Usage
 
@@ -24,6 +24,8 @@ pxl render [OPTIONS] <INPUT>
 | `--scale <SCALE>` | Scale output by integer factor (1-16, default: 1) |
 | `--strict` | Treat warnings as errors |
 | `--gif` | Output as animated GIF (requires animation in input) |
+| `--apng` | Output as lossless animated PNG with full alpha and millisecond delays |
+| `--webp` | Output as lossless animated WebP with full alpha and millisecond delays |
 | `--spritesheet` | Output as spritesheet (horizontal strip of all frames) |
 | `--emoji` | Output as emoji art to terminal (for quick preview) |
 | `--animation <ANIMATION>` | Select a specific animation by name |
@@ -229,3 +231,19 @@ Embedded callers use `render_named_to_rgba_with_options(source, "scene",
 `pixelsrc.render(source, "scene", palette={"site_dark": "site_light"})` (Python).
 WASM also provides `render_named_to_png_with_options`; Python registries accept
 `registry.render("variant", palette={"site_dark": "site_light"})`.
+
+### Lossless animation output
+
+```bash
+pxl render animation.pxl --animation walk --apng -o walk.png
+pxl render animation.pxl --animation walk --webp -o walk.webp
+```
+
+`--gif`, `--apng`, `--webp`, and `--spritesheet` are mutually exclusive. APNG and
+WebP preserve eight-bit alpha and millisecond frame delays. For example,
+`frame_durations:[15,45]` is valid for these containers; GIF requires per-frame
+overrides in 10 ms increments. `loop:true` means infinite playback, while
+`loop:false` plays once. Default animation filenames are `{input}_{animation}.png`
+for APNG and `{input}_{animation}.webp` for WebP. Scaling and animation selection
+work as with GIF. APNG rejects delays its 16-bit fraction cannot represent exactly;
+WebP rejects dimensions above 16384 and delays above 16777215 ms.
