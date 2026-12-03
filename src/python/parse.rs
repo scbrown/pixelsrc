@@ -83,7 +83,7 @@ pub fn list_palettes(pxl: &str) -> Vec<String> {
 /// Returns the formatted string, or raises an error on parse failure.
 #[pyfunction]
 pub fn format_pxl(pxl: &str) -> PyResult<String> {
-    format_pixelsrc(pxl).map_err(|e| pyo3::exceptions::PyValueError::new_err(e))
+    format_pixelsrc(pxl).map_err(pyo3::exceptions::PyValueError::new_err)
 }
 
 /// Convert a `serde_json::Value` into a Python object.

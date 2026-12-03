@@ -4,7 +4,7 @@ use crate::output::OutputError;
 use image::codecs::gif::{GifEncoder, Repeat};
 use image::{Frame, RgbaImage};
 use std::fs::File;
-use std::io::BufWriter;
+use std::io::{BufWriter, Write};
 use std::path::Path;
 
 /// Render a sequence of frames as an animated GIF.
@@ -69,6 +69,34 @@ fn encode_gif(
 
     let file = File::create(path)?;
     let writer = BufWriter::new(file);
+    write_gif(frames, durations_ms, loop_anim, writer)
+}
+
+/// Encode bytes with the CLI encoder; explicit delays require exact GIF timing.
+pub fn render_gif_bytes(
+    frames: &[RgbaImage],
+    durations_ms: &[u32],
+    loop_anim: bool,
+    explicit_durations: bool,
+) -> Result<Vec<u8>, OutputError> {
+    if frames.len() != durations_ms.len()
+        || (explicit_durations
+            && durations_ms.iter().any(|d| !(10..=655_350).contains(d) || d % 10 != 0))
+    {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput,
+            "GIF requires one duration from 10 to 655350 milliseconds per frame in 10 ms increments").into());
+    }
+    let mut bytes = Vec::new();
+    write_gif(frames, durations_ms, loop_anim, &mut bytes)?;
+    Ok(bytes)
+}
+
+fn write_gif(
+    frames: &[RgbaImage],
+    durations_ms: &[u32],
+    loop_anim: bool,
+    writer: impl Write,
+) -> Result<(), OutputError> {
     let mut encoder = GifEncoder::new(writer);
 
     // Set repeat behavior

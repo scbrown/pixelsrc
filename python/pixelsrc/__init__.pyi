@@ -12,7 +12,11 @@ __version__: str
 
 # -- Stateless rendering functions --
 
-def render_to_png(pxl: str) -> bytes:
+def render(pxl: str, name: str, *, palette: dict[str, str] | None = None) -> RenderResult:
+    """Render a named sprite, variant or composition with palette replacements."""
+    ...
+
+def render_to_png(pxl: str, scale: int = 1) -> bytes:
     """Render the first sprite in a PXL string to PNG bytes.
 
     Parses the PXL/JSONL input, resolves palettes, and renders the first
@@ -26,7 +30,7 @@ def render_to_png(pxl: str) -> bytes:
     """
     ...
 
-def render_to_rgba(pxl: str) -> RenderResult:
+def render_to_rgba(pxl: str, scale: int = 1) -> RenderResult:
     """Render the first sprite in a PXL string to RGBA pixel data.
 
     Parses the PXL/JSONL input, resolves palettes, and renders the first
@@ -358,13 +362,28 @@ class Registry:
             OSError: If the file cannot be read.
         """
         ...
+    def load_files(self, paths: list[str]) -> None:
+        """Load files in order, accumulating definitions."""
+        ...
+    def compositions(self) -> list[str]:
+        """Return sorted composition names."""
+        ...
+    def animations(self) -> list[str]:
+        """Return sorted animation names."""
+        ...
+    def render_frames(self, name: str, scale: int = 1) -> list[tuple[RenderResult, int]]:
+        """Render frame-array animation pixels and millisecond durations."""
+        ...
+    def render_gif(self, name: str, scale: int = 1) -> bytes:
+        """Render animation through the CLI GIF encoder."""
+        ...
     def sprites(self) -> list[str]:
         """Return a sorted list of sprite names in the registry."""
         ...
     def palettes(self) -> list[str]:
         """Return a sorted list of palette names in the registry."""
         ...
-    def render(self, name: str) -> RenderResult:
+    def render(self, name: str, scale: int = 1, *, palette: dict[str, str] | None = None) -> RenderResult:
         """Render a sprite by name and return RGBA pixel data.
 
         Args:

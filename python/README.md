@@ -116,3 +116,31 @@ Methods: `to_pxl()` and `to_jsonl()` for serialization.
 ## License
 
 MIT
+
+### Compositions and animations
+
+`Registry` accumulates palettes, sprites, variants, compositions and animations
+across `load`, `load_file` and `load_files` calls. Names returned by
+`compositions()` and `animations()` are sorted and unique.
+
+```python
+reg = pixelsrc.Registry()
+reg.load_files(["palettes.pxl", "scenes.pxl"])
+scene = reg.render("scene", scale=4)
+light = reg.render("scene", palette={"dark": "light"})
+for frame, duration_ms in reg.render_frames("walk", scale=4):
+    print(frame.width, frame.height, duration_ms)
+with open("walk.gif", "wb") as output:
+    output.write(reg.render_gif("walk", scale=4))
+```
+
+Named rendering resolves compositions, sprites and variants, including nested
+compositions and positioned layers. Palette replacements use the CLI `--palette`
+semantics and do not mutate the registry. Unknown names raise `ValueError` naming
+the kinds searched. Animation methods support frame arrays with the same default
+and per-frame durations as `render_to_apng`; GIF uses the CLI encoder, including
+its timing precision and loop behavior. Explicit GIF delays must be multiples
+of 10 ms between 10 and 655350 ms; uniform delays use CLI quantization.
+
+`render_to_png(source, scale=4)` and `render_to_rgba(source, scale=4)` also support
+nearest-neighbor scaling. Scale defaults to 1 and must be between 1 and 255.

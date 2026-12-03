@@ -1,7 +1,7 @@
 //! Stateful registry for the Python API.
 //!
 //! Provides `PyRegistry`, a `#[pyclass]` wrapping owned `PaletteRegistry` and
-//! `SpriteRegistry`. Supports incremental loading and rendering of sprites.
+//! `SpriteRegistry`. Supports incremental loading and rendering of sprites, compositions and animations.
 
 use std::io::Cursor;
 
@@ -14,7 +14,7 @@ use crate::registry::{closure_text, ObjectRegistry, PaletteRegistry, SpriteRegis
 
 use super::types::RenderResult;
 
-/// A stateful registry that accumulates palettes and sprites from PXL content.
+/// A stateful registry that accumulates renderable objects from PXL content.
 ///
 /// Unlike the stateless `render_to_png` / `render_to_rgba` functions, `Registry`
 /// lets you load multiple PXL strings or files and then render any sprite by name.
@@ -40,6 +40,7 @@ pub struct PyRegistry {
     sprite_registry: SpriteRegistry,
     objects: ObjectRegistry,
     closure_errors: Vec<String>,
+    render_objects: Vec<TtpObject>,
 }
 
 #[pymethods]
@@ -52,6 +53,7 @@ impl PyRegistry {
             sprite_registry: SpriteRegistry::new(),
             objects: ObjectRegistry::new(),
             closure_errors: Vec::new(),
+            render_objects: Vec::new(),
         }
     }
 
@@ -105,53 +107,95 @@ impl PyRegistry {
         names
     }
 
-    /// Render a sprite by name and return a `RenderResult` with RGBA pixel data.
+    /// Render a sprite, variant or composition by name with optional scaling.
     ///
     /// The sprite is resolved against the current palette and sprite registries,
     /// handling named palettes, variants, and source references.
     ///
-    /// Raises `ValueError` if the sprite is not found.
-    #[pyo3(signature = (name, *, palette=None))]
+    /// Raises `ValueError` if no sprite, variant or composition matches.
+    #[pyo3(signature = (name, scale=1, *, palette=None))]
     fn render(
         &self,
         name: &str,
+        scale: u8,
         palette: Option<std::collections::BTreeMap<String, String>>,
     ) -> PyResult<RenderResult> {
+        super::render::check_scale(scale)?;
+        let mut objects = self.render_objects.clone();
         let options = crate::render_options::RenderOptions { palette: palette.unwrap_or_default() };
-        let palettes = options
-            .palettes_for(&self.palette_registry, &self.sprite_registry)
-            .map_err(pyo3::exceptions::PyValueError::new_err)?;
-        let resolved = self
-            .sprite_registry
-            .resolve(name, &palettes, false)
-            .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("{}", e)))?;
+        options.apply(&mut objects).map_err(pyo3::exceptions::PyValueError::new_err)?;
+        let scene = crate::scene::prepare_scene(objects, Vec::new());
+        let mut warnings = scene.warnings.clone();
+        let image = crate::scene::render_named(&scene, name, &mut warnings)
+            .ok_or_else(|| pyo3::exceptions::PyValueError::new_err(warnings.join("; ")))?;
+        Ok(super::render::result(crate::output::scale_image(image, scale), warnings))
+    }
 
-        let (image, render_warnings) = crate::renderer::render_resolved(&resolved);
-
-        let mut warnings: Vec<String> =
-            resolved.warnings.iter().map(|w| w.message.clone()).collect();
-        for w in render_warnings {
-            warnings.push(w.message);
+    /// Load files in order, accumulating their definitions.
+    fn load_files(&mut self, paths: Vec<String>) -> PyResult<()> {
+        for path in paths {
+            self.load_file(&path)?;
         }
+        Ok(())
+    }
 
-        Ok(RenderResult {
-            width: image.width(),
-            height: image.height(),
-            pixels: image.into_raw(),
-            warnings,
-        })
+    /// Return sorted composition names.
+    fn compositions(&self) -> Vec<String> {
+        self.names_of_kind(false)
+    }
+
+    /// Return sorted animation names.
+    fn animations(&self) -> Vec<String> {
+        self.names_of_kind(true)
+    }
+
+    /// Render a frame-array animation and its millisecond delays.
+    #[pyo3(signature = (name, scale=1))]
+    fn render_frames(&self, name: &str, scale: u8) -> PyResult<Vec<(RenderResult, u32)>> {
+        super::render::check_scale(scale)?;
+        let (frames, durations, _) =
+            crate::animated_output::render_objects_frames(self.render_objects.clone(), name, scale)
+                .map_err(pyo3::exceptions::PyValueError::new_err)?;
+        Ok(frames
+            .into_iter()
+            .zip(durations)
+            .map(|(image, ms)| (super::render::result(image, Vec::new()), ms))
+            .collect())
+    }
+
+    /// Encode an animation using the CLI GIF encoder.
+    #[pyo3(signature = (name, scale=1))]
+    fn render_gif<'py>(
+        &self,
+        py: Python<'py>,
+        name: &str,
+        scale: u8,
+    ) -> PyResult<Bound<'py, PyBytes>> {
+        super::render::check_scale(scale)?;
+        let (frames, durations, loops) =
+            crate::animated_output::render_objects_frames(self.render_objects.clone(), name, scale)
+                .map_err(pyo3::exceptions::PyValueError::new_err)?;
+        let explicit = self
+            .render_objects
+            .iter()
+            .rev()
+            .find_map(|obj| match obj {
+                TtpObject::Animation(a) if a.name == name => Some(a.frame_durations.is_some()),
+                _ => None,
+            })
+            .unwrap_or(false);
+        let bytes = crate::gif::render_gif_bytes(&frames, &durations, loops, explicit)
+            .map_err(|e| pyo3::exceptions::PyValueError::new_err(e.to_string()))?;
+        Ok(PyBytes::new(py, &bytes))
     }
 
     /// Render a sprite by name and return PNG image bytes.
     ///
-    /// Raises `ValueError` if the sprite is not found.
+    /// Raises `ValueError` if no sprite, variant or composition matches.
     fn render_to_png<'py>(&self, py: Python<'py>, name: &str) -> PyResult<Bound<'py, PyBytes>> {
-        let resolved = self
-            .sprite_registry
-            .resolve(name, &self.palette_registry, false)
-            .map_err(|e| pyo3::exceptions::PyValueError::new_err(format!("{}", e)))?;
-
-        let (image, _) = crate::renderer::render_resolved(&resolved);
+        let rendered = self.render(name, 1, None)?;
+        let image = image::RgbaImage::from_raw(rendered.width, rendered.height, rendered.pixels)
+            .ok_or_else(|| pyo3::exceptions::PyRuntimeError::new_err("Invalid RGBA dimensions"))?;
 
         let mut png_data = Vec::new();
         {
@@ -207,8 +251,24 @@ impl PyRegistry {
 }
 
 impl PyRegistry {
+    fn names_of_kind(&self, animation: bool) -> Vec<String> {
+        let mut names: Vec<_> = self
+            .render_objects
+            .iter()
+            .filter_map(|obj| match obj {
+                TtpObject::Animation(a) if animation => Some(a.name.clone()),
+                TtpObject::Composition(c) if !animation => Some(c.name.clone()),
+                _ => None,
+            })
+            .collect();
+        names.sort();
+        names.dedup();
+        names
+    }
+
     fn load_renderables(&mut self, pxl: &str) {
         let parse_result = parse_stream(Cursor::new(pxl));
+        self.render_objects.extend(parse_result.objects.clone());
         for obj in parse_result.objects {
             match obj {
                 TtpObject::Palette(p) => {
