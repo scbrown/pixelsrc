@@ -214,6 +214,42 @@ Animate transparency:
 | `0.5` | 50% transparent |
 | `0.0` | Fully transparent |
 
+## Region Keyframes
+
+A keyframe can animate regions inside the displayed sprite, so one sprite
+moves a jaw, blinks an eye or floats a head without a second copy of it.
+`regions` maps a region name of the sprite to its properties at that keyframe:
+
+```json5
+{
+  type: "animation", name: "laugh", duration: "400ms", timing_function: "steps(2)",
+  keyframes: {
+    "0%":   { sprite: "face", regions: { jaw: { translate: [0, 0] } } },
+    "50%":  { regions: { jaw: { translate: [0, 1] }, eye: { token: "glow" } } },
+    "100%": { regions: { jaw: { translate: [0, 0] } } },
+  },
+}
+```
+
+| Property | Example | Behaviour |
+|----------|---------|-----------|
+| `translate` | `[0, 3]` | Added to the region's own `translate`; interpolates, rounded to whole pixels |
+| `opacity` | `0.5` | Multiplies the region color's alpha (0 to 1); interpolates |
+| `transform` | `"flip-y"` | A [region transform](../regions.md) string replacing the region's own; discrete |
+| `token` | `"glow"` | Draws the region in another palette token's color; discrete |
+
+Each region and property is its own sparse track, like the sprite-level
+properties: it interpolates across only the keyframes that set it. Discrete
+properties hold from the last keyframe that sets them.
+
+Regions that read an animated region, `fill: "inside(...)"`, `except` and
+`within`, are resolved again for every sampled frame. In the example, a socket
+region declared with `except: ["jaw"]` fills the space the jaw leaves.
+
+A region name that the displayed sprite does not have, a token that is not in
+its palette, an opacity outside 0 to 1 or an invalid region transform is an
+error naming the region. An unknown region property is an error, never ignored.
+
 ## Keyframe Interpolation
 
 Values between keyframes are interpolated based on the timing function:
