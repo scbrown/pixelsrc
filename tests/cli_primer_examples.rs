@@ -62,7 +62,11 @@ fn every_primer_format_example_validates_and_renders() {
                     kind => panic!("unhandled primer example type {kind}"),
                 };
                 let animation = selector == "--animation";
-                let path = dir.path().join(if animation { "out.gif" } else { "out.png" });
+                let requires_ms = value["frame_durations"].as_array().is_some_and(|delays| {
+                    delays.iter().any(|delay| delay.as_u64().is_some_and(|ms| ms % 10 != 0))
+                });
+                let path =
+                    dir.path().join(if animation && !requires_ms { "out.gif" } else { "out.png" });
                 let mut command = Command::new(env!("CARGO_BIN_EXE_pxl"));
                 command
                     .arg("render")
@@ -72,9 +76,6 @@ fn every_primer_format_example_validates_and_renders() {
                     .arg("-o")
                     .arg(&path);
                 if animation {
-                    let requires_ms = value["frame_durations"].as_array().is_some_and(|delays| {
-                        delays.iter().any(|delay| delay.as_u64().is_some_and(|ms| ms % 10 != 0))
-                    });
                     command.arg(if requires_ms { "--apng" } else { "--gif" });
                 }
                 let output = command.output().unwrap();
