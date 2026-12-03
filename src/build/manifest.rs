@@ -91,6 +91,9 @@ pub struct BuildManifest {
     pub updated_at: String,
     /// Information about each built target
     pub targets: HashMap<String, TargetManifest>,
+    /// Per-target render configuration for incremental checks.
+    #[serde(default)]
+    pub target_options: HashMap<String, String>,
     /// Aggregate build statistics from the last build
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stats: Option<BuildStats>,
@@ -108,6 +111,7 @@ impl BuildManifest {
             created_at: now.clone(),
             updated_at: now,
             targets: HashMap::new(),
+            target_options: HashMap::new(),
             stats: None,
             metadata: None,
         }

@@ -316,6 +316,8 @@ impl ParallelBuild {
 
         // Execute based on target kind
         let build_result = match target.kind {
+            TargetKind::Image => crate::build::images::load(&[target], context.is_strict())
+                .and_then(|objects| crate::build::images::render(context, target, &objects)),
             TargetKind::Sprite => self.build_sprite(target),
             TargetKind::Atlas => self.build_atlas(target),
             TargetKind::Animation => self.build_animation(target),

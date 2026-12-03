@@ -252,3 +252,38 @@ Building 5 targets (4 workers)...
 - [Build System Integration](../integrations/build-system.md) - CI/CD and Makefile integration
 - [render](render.md) - Render individual files
 - [validate](validate.md) - Validate without rendering
+
+## Named image targets
+
+`[[images]]` renders selected sprites, variants, or compositions as PNGs, each at
+its own nearest-neighbor scale, in one `pxl build` invocation:
+
+```toml
+[project]
+name = "coin-images"
+src = "src/pxl"
+out = "build"
+
+[[images]]
+sprite = "coin"
+scale = 3
+out = "build/coin.png"
+
+[[images]]
+composition = "scene"
+scale = 6
+out = "build/scene-light.png"
+palette = { site_dark = "site_light" }
+```
+
+Each entry requires exactly one of `composition` or `sprite`, a positive integer
+`scale`, and a unique `out` path relative to the project directory (absolute
+paths are also accepted). Names refer to definitions in the project's source
+files. Sources are parsed once for the image targets. Palette replacements use
+the same validation and simultaneous replacement rules as `render --palette`.
+Unknown names, invalid scales, and duplicate outputs report the affected target.
+
+The incremental manifest records source hashes and each target's options.
+A second build skips unchanged targets without rewriting their PNGs. Changing
+one target's scale, palette mapping, or output path rebuilds that target;
+changing a source rebuilds targets that use the source set. `--force` rebuilds all.
