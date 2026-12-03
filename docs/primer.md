@@ -247,11 +247,24 @@ name = "coin-example"
 src = "src/pxl"
 out = "build"
 
-[defaults]
-scale = 2
+[[images]]
+sprite = "coin"
+scale = 3
+out = "build/coin-small.png"
+
+[[images]]
+sprite = "coin"
+scale = 6
+out = "build/coin-large.png"
 ```
 
-Run `pxl build` from the directory containing `pxl.toml`.
+Run `pxl build` from the directory containing `pxl.toml` to render both targets
+in one process. Each `[[images]]` entry selects a `sprite` (including variants)
+or a `composition`, a positive integer `scale`, and an `out` path relative to
+the project directory. An optional `palette = { FROM = "TO" }` applies the same
+simultaneous palette replacements as `pxl render --palette FROM=TO`.
+Unchanged targets are skipped; source, scale, palette, or output changes rebuild
+the affected target.
 `pxl build --dry-run` previews work; `pxl build --watch` rebuilds on changes.
 
 ## Workflow

@@ -505,6 +505,7 @@ mod tests {
     fn make_config(deps: HashMap<String, Dependency>) -> PxlConfig {
         use crate::config::schema::*;
         PxlConfig {
+            images: Vec::new(),
             project: ProjectConfig {
                 name: "test".to_string(),
                 version: "0.1.0".to_string(),

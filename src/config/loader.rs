@@ -190,6 +190,7 @@ pub fn default_config() -> PxlConfig {
         import_config: ImportConfig::default(),
         telemetry: TelemetryConfig::default(),
         defaults: DefaultsConfig::default(),
+        images: Vec::new(),
         atlases: HashMap::new(),
         animations: AnimationsConfig::default(),
         exports: ExportsConfig::default(),

@@ -12,7 +12,7 @@ mod import;
 mod info;
 mod install;
 mod mask;
-mod render;
+pub(crate) mod render;
 pub mod scaffold;
 mod show;
 mod validate;

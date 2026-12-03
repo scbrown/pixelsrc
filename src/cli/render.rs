@@ -1014,7 +1014,7 @@ fn run_composition_render(
 /// Render a composition to an image buffer
 /// Resolve sprite geometry and apply image transforms before caching composition inputs.
 #[allow(clippy::too_many_arguments)]
-fn render_composition_to_image(
+pub(crate) fn render_composition_to_image(
     comp: &Composition,
     compositions: &HashMap<String, Composition>,
     sprites: &HashMap<String, Sprite>,
