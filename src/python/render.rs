@@ -15,6 +15,22 @@ use crate::renderer::render_sprite;
 
 use super::types::RenderResult;
 
+pub(super) fn check_scale(scale: u8) -> PyResult<()> {
+    if scale == 0 {
+        return Err(pyo3::exceptions::PyValueError::new_err("scale must be 1..=255"));
+    }
+    Ok(())
+}
+
+pub(super) fn result(image: image::RgbaImage, warnings: Vec<String>) -> RenderResult {
+    RenderResult {
+        width: image.width(),
+        height: image.height(),
+        pixels: image.into_raw(),
+        warnings,
+    }
+}
+
 /// Parse PXL/JSONL text and build a palette registry + sprite list.
 fn parse_and_prepare(pxl: &str) -> (PaletteRegistry, Vec<crate::models::Sprite>, Vec<String>) {
     let parse_result = parse_stream(Cursor::new(pxl));
@@ -42,16 +58,19 @@ fn parse_and_prepare(pxl: &str) -> (PaletteRegistry, Vec<crate::models::Sprite>,
 ///
 /// Returns the PNG image data, or empty bytes if no sprites are found.
 #[pyfunction]
-pub fn render_to_png<'py>(py: Python<'py>, pxl: &str) -> Bound<'py, PyBytes> {
+#[pyo3(signature = (pxl, scale=1))]
+pub fn render_to_png<'py>(py: Python<'py>, pxl: &str, scale: u8) -> PyResult<Bound<'py, PyBytes>> {
+    check_scale(scale)?;
     let (registry, sprites, _warnings) = parse_and_prepare(pxl);
 
     if sprites.is_empty() {
-        return PyBytes::new(py, &[]);
+        return Ok(PyBytes::new(py, &[]));
     }
 
     let sprite = &sprites[0];
     let resolved = registry.resolve_lenient(sprite);
     let (image, _render_warnings) = render_sprite(sprite, &resolved.palette.colors);
+    let image = crate::output::scale_image(image, scale);
 
     let mut png_data = Vec::new();
     {
@@ -62,19 +81,21 @@ pub fn render_to_png<'py>(py: Python<'py>, pxl: &str) -> Bound<'py, PyBytes> {
             .ok();
     }
 
-    PyBytes::new(py, &png_data)
+    Ok(PyBytes::new(py, &png_data))
 }
 
 /// Render the first sprite in a PXL string to RGBA pixel data.
 ///
 /// Returns a `RenderResult` with width, height, raw RGBA pixels, and warnings.
 #[pyfunction]
-pub fn render_to_rgba(pxl: &str) -> RenderResult {
+#[pyo3(signature = (pxl, scale=1))]
+pub fn render_to_rgba(pxl: &str, scale: u8) -> PyResult<RenderResult> {
+    check_scale(scale)?;
     let (registry, sprites, mut warnings) = parse_and_prepare(pxl);
 
     if sprites.is_empty() {
         warnings.push("No sprites found in input".to_string());
-        return RenderResult { width: 0, height: 0, pixels: Vec::new(), warnings };
+        return Ok(RenderResult { width: 0, height: 0, pixels: Vec::new(), warnings });
     }
 
     let sprite = &sprites[0];
@@ -90,12 +111,7 @@ pub fn render_to_rgba(pxl: &str) -> RenderResult {
         warnings.push(w.message);
     }
 
-    RenderResult {
-        width: image.width(),
-        height: image.height(),
-        pixels: image.into_raw(),
-        warnings,
-    }
+    Ok(result(crate::output::scale_image(image, scale), warnings))
 }
 
 /// Render a sprite, variant or composition by name with optional palette replacements.

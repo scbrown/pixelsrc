@@ -110,10 +110,8 @@ def test_render_with_named_palette():
 def test_render_unknown_sprite():
     """render() raises ValueError for unknown sprite names."""
     reg = pixelsrc.Registry()
-    # In lenient mode this actually returns a result with warnings,
-    # but let's verify it doesn't crash
-    result = reg.render("nonexistent")
-    assert isinstance(result, pixelsrc.RenderResult)
+    with pytest.raises(ValueError, match="sprite.*variant.*composition"):
+        reg.render("nonexistent")
 
 
 def test_render_to_png():

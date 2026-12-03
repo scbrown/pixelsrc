@@ -161,20 +161,33 @@ pub fn render_source(
     format: AnimationFormat,
     scale: u8,
 ) -> Result<Vec<u8>, String> {
-    use crate::models::TtpObject;
     let parsed = crate::parser::parse_stream(std::io::Cursor::new(source));
-    let animation = parsed
-        .objects
+    let (frames, durations, loops) = render_objects_frames(parsed.objects, name, scale)?;
+    encode(&frames, &durations, loops, format).map_err(|e| e.to_string())
+}
+
+/// Render frame-array animation pixels and timing shared by embedded APIs.
+pub(crate) fn render_objects_frames(
+    objects: Vec<crate::models::TtpObject>,
+    name: &str,
+    scale: u8,
+) -> Result<(Vec<RgbaImage>, Vec<u32>, bool), String> {
+    use crate::models::TtpObject;
+    let animation = objects
         .iter()
+        .rev()
         .find_map(|obj| match obj {
             TtpObject::Animation(a) if a.name == name => Some(a.clone()),
             _ => None,
         })
         .ok_or_else(|| format!("No animation named '{name}'"))?;
+    if animation.frames.is_empty() {
+        return Err(format!("Animation '{name}' requires a nonempty frame array"));
+    }
     let durations = animation
         .frame_durations_ms()?
         .unwrap_or_else(|| vec![animation.duration_ms(); animation.frames.len()]);
-    let scene = crate::scene::prepare_scene(parsed.objects, Vec::new());
+    let scene = crate::scene::prepare_scene(objects, Vec::new());
     let mut warnings = scene.warnings.clone();
     let frames = animation
         .frames
@@ -187,7 +200,7 @@ pub fn render_source(
                 })
         })
         .collect::<Result<Vec<_>, _>>()?;
-    encode(&frames, &durations, animation.loops(), format).map_err(|e| e.to_string())
+    Ok((frames, durations, animation.loops()))
 }
 
 /// Write a project's preview target using the configured container and scale.

@@ -28,7 +28,7 @@ pub fn import_png(
     let colors = max_colors.unwrap_or(16);
 
     let result = import::import_png(file_path, sprite_name, colors)
-        .map_err(|e| pyo3::exceptions::PyOSError::new_err(e))?;
+        .map_err(pyo3::exceptions::PyOSError::new_err)?;
 
     Ok(ImportResult::new(result))
 }
@@ -91,7 +91,7 @@ pub fn import_png_analyzed(
     };
 
     let result = import::import_png_with_options(file_path, sprite_name, colors, &options)
-        .map_err(|e| pyo3::exceptions::PyOSError::new_err(e))?;
+        .map_err(pyo3::exceptions::PyOSError::new_err)?;
 
     Ok(ImportResult::new(result))
 }

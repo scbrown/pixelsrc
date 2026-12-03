@@ -209,7 +209,7 @@ jobs:
       - name: Install wheel and run tests
         run: |
           pip install --no-index --find-links dist "pixelsrc==${{ needs.version.outputs.version }}"
-          pip install pytest
+          pip install pytest Pillow
           pytest python/tests/ -v
           python scripts/check-python-release.py "${{ needs.version.outputs.version }}"
 
