@@ -301,6 +301,12 @@ and `Project.closure(name)` for projects with supplied include files.
 
 Keep geometry shared between themes and replace named palettes when rendering:
 
+```json5
+{type:'palette',name:'site_dark',colors:{ink:'#112233',accent:'#AA3322'}}
+{type:'palette',name:'site_light',colors:{ink:'#DDEEFF',accent:'#2277AA'}}
+{type:'sprite',name:'scene',size:[2,1],palette:'site_dark',regions:{ink:{points:[[0,0]]},accent:{points:[[1,0]]}}}
+```
+
 ```bash
 pxl render themes.pxl -c scene --palette site_dark=site_light -o light.png
 pxl validate themes.pxl --palette site_dark=site_light
@@ -317,6 +323,11 @@ preserves the original output.
 An atlas build target in `pxl.toml` accepts the same mapping:
 
 ```toml
+[project]
+name = "themes-example"
+src = "src/pxl"
+out = "build"
+
 [atlases.light]
 sources = ["*.pxl"]
 palette = { site_dark = "site_light" }
