@@ -37,3 +37,5 @@ def _render_result_to_pil(self):
 
 RenderResult.to_numpy = _render_result_to_numpy
 RenderResult.to_pil = _render_result_to_pil
+
+from pixelsrc.builder import Animation, Composition, Document, Palette, Sprite  # noqa: F401, E402
