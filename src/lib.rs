@@ -35,6 +35,7 @@
 //! ```
 
 pub mod analyze;
+pub mod animated_output;
 pub mod animation;
 pub mod antialias;
 pub mod atlas;
@@ -80,7 +81,6 @@ pub mod render_options;
 pub mod renderer;
 pub mod resolve_imports;
 pub mod scaffold;
-#[cfg(any(feature = "wasm", feature = "python"))]
 mod scene;
 pub mod shapes;
 pub mod spritesheet;

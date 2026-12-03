@@ -130,7 +130,12 @@ pub fn create_build_plan(ctx: &BuildContext) -> Result<BuildPlan, DiscoveryError
 
         // Add preview target if enabled
         if ctx.config().animations.preview {
-            let preview_output = out_dir.join("animations").join(format!("{}.gif", name));
+            let extension = match ctx.config().animations.preview_format {
+                crate::animated_output::AnimationFormat::Gif => "gif",
+                crate::animated_output::AnimationFormat::Apng => "png",
+                crate::animated_output::AnimationFormat::Webp => "webp",
+            };
+            let preview_output = out_dir.join("animations").join(format!("{name}.{extension}"));
             plan.add_target(BuildTarget::animation_preview(name, source, preview_output));
         }
     }

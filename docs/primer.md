@@ -348,3 +348,51 @@ Use `pixelsrc.Document` to build canonical `.pxl` with named palettes, region
 sprites, positioned compositions, and timed animation frames. The
 [Python guide](book/src/integrations/python.md) contains complete runnable
 examples, bitmap rect merging, reuse with source/variants, and validation.
+
+## Lossless animations with alpha
+
+Use APNG or animated WebP when frames need partial transparency or millisecond timing:
+
+```json5
+{type:'palette',name:'glow',colors:{x:'#FF880080'}}
+{type:'sprite',name:'a',size:[1,1],palette:'glow',regions:{x:{rect:[0,0,1,1]}}}
+{type:'sprite',name:'b',size:[1,1],palette:'glow',regions:{x:{rect:[0,0,1,1]}}}
+{type:'animation',name:'pulse',frames:['a','b'],frame_durations:[15,45],loop:true}
+```
+
+```bash
+pxl render pulse.pxl --animation pulse --apng -o pulse.png
+pxl render pulse.pxl --animation pulse --webp -o pulse.webp
+```
+
+Both formats are lossless, retain full eight-bit alpha, and use the same rendered
+frames as GIF. `--gif`, `--apng`, `--webp`, and `--spritesheet` are mutually
+exclusive. Per-frame GIF delays must be multiples of 10 ms; APNG/WebP accept
+15 ms. `loop:true` plays forever and `loop:false` plays once. Without `-o`,
+APNG uses `.png` and WebP uses `.webp`.
+
+WASM exports `render_to_apng(source, "pulse")` and
+`render_to_webp(source, "pulse")`, returning encoded bytes (empty on error).
+Python exports the same calls, returning `bytes` and raising `ValueError` on
+invalid input. These embedded calls render frame-array animations using sprite
+or composition names.
+
+Project animation previews select a container in `pxl.toml`:
+
+```toml
+[project]
+name = "animation-preview"
+src = "src/pxl"
+out = "build"
+
+[animations]
+sources = ["animations/*.pxl"]
+preview = true
+preview_format = "apng" # "gif" (default), "apng", or "webp"
+preview_scale = 1
+```
+
+APNG stores delays as a 16-bit numerator/denominator pair. Durations that cannot
+be represented exactly return an error. WebP supports delays up to 16777215 ms;
+frame dimensions are limited to 16384 pixels per side. Per-frame source overrides
+retain the supported 1–655350 ms range.

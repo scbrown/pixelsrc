@@ -154,3 +154,37 @@ mod tests {
         assert_eq!(registry.names().count(), 1);
     }
 }
+
+/// Render a named frame-array animation as lossless APNG bytes.
+#[pyfunction]
+pub fn render_to_apng<'py>(
+    py: Python<'py>,
+    source: &str,
+    animation: &str,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let bytes = crate::animated_output::render_source(
+        source,
+        animation,
+        crate::animated_output::AnimationFormat::Apng,
+        1,
+    )
+    .map_err(pyo3::exceptions::PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &bytes))
+}
+
+/// Render a named frame-array animation as lossless animated WebP bytes.
+#[pyfunction]
+pub fn render_to_webp<'py>(
+    py: Python<'py>,
+    source: &str,
+    animation: &str,
+) -> PyResult<Bound<'py, PyBytes>> {
+    let bytes = crate::animated_output::render_source(
+        source,
+        animation,
+        crate::animated_output::AnimationFormat::Webp,
+        1,
+    )
+    .map_err(pyo3::exceptions::PyValueError::new_err)?;
+    Ok(PyBytes::new(py, &bytes))
+}

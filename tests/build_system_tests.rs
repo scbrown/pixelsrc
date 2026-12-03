@@ -314,8 +314,22 @@ fn test_parallel_build_dependency_levels() {
     let (temp, ctx) = create_test_context();
 
     // Create a plan with dependencies
-    let walk_src = create_test_file(temp.path(), "src/pxl/walk.pxl", "{}");
-    let run_src = create_test_file(temp.path(), "src/pxl/run.pxl", "{}");
+    let walk_src = create_test_file(
+        temp.path(),
+        "src/pxl/walk.pxl",
+        r##"{type:"palette",name:"p",colors:{x:"#ff000080"}}
+{type:"sprite",name:"a",size:[1,1],palette:"p",regions:{x:{rect:[0,0,1,1]}}}
+{type:"animation",name:"walk",frames:["a","a"],duration:100}
+"##,
+    );
+    let run_src = create_test_file(
+        temp.path(),
+        "src/pxl/run.pxl",
+        r##"{type:"palette",name:"p",colors:{x:"#ff000080"}}
+{type:"sprite",name:"a",size:[1,1],palette:"p",regions:{x:{rect:[0,0,1,1]}}}
+{type:"animation",name:"walk",frames:["a","a"],duration:100}
+"##,
+    );
 
     let mut plan = BuildPlan::new();
     plan.add_target(BuildTarget::animation(
@@ -865,7 +879,14 @@ fn test_parallel_build_with_complex_dependencies() {
     // Animation target (no dependencies)
     plan.add_target(BuildTarget::animation(
         "walk".to_string(),
-        create_test_file(temp.path(), "src/pxl/walk.pxl", "{}"),
+        create_test_file(
+            temp.path(),
+            "src/pxl/walk.pxl",
+            r##"{type:"palette",name:"p",colors:{x:"#ff000080"}}
+{type:"sprite",name:"a",size:[1,1],palette:"p",regions:{x:{rect:[0,0,1,1]}}}
+{type:"animation",name:"walk",frames:["a","a"],duration:100}
+"##,
+        ),
         temp.path().join("build/walk.png"),
     ));
 
@@ -898,7 +919,14 @@ fn test_parallel_build_with_complex_dependencies() {
     // Animation preview (depends on animation)
     plan.add_target(BuildTarget::animation_preview(
         "walk".to_string(),
-        create_test_file(temp.path(), "src/pxl/walk.pxl", "{}"),
+        create_test_file(
+            temp.path(),
+            "src/pxl/walk.pxl",
+            r##"{type:"palette",name:"p",colors:{x:"#ff000080"}}
+{type:"sprite",name:"a",size:[1,1],palette:"p",regions:{x:{rect:[0,0,1,1]}}}
+{type:"animation",name:"walk",frames:["a","a"],duration:100}
+"##,
+        ),
         temp.path().join("build/walk.gif"),
     ));
 

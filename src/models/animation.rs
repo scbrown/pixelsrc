@@ -214,7 +214,8 @@ impl Animation {
             .unwrap_or(Self::DEFAULT_DURATION_MS)
     }
 
-    /// Resolve per-frame timing overrides, validating GIF's representable range.
+    /// Resolve per-frame timing overrides within the supported source timing range.
+    /// Container-specific precision is checked by the selected output encoder.
     /// Returns `None` when the existing uniform timing contract applies.
     pub fn frame_durations_ms(&self) -> Result<Option<Vec<u32>>, String> {
         let Some(durations) = &self.frame_durations else { return Ok(None) };

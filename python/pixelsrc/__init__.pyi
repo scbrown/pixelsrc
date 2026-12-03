@@ -395,3 +395,12 @@ class Registry:
         ...
 
 from pixelsrc.builder import Animation as Animation, Composition as Composition, Document as Document, Palette as Palette, Sprite as Sprite
+
+def render_to_apng(source: str, animation: str) -> bytes:
+    """Render a frame-array animation to lossless APNG bytes; raises ValueError on error."""
+    ...
+
+
+def render_to_webp(source: str, animation: str) -> bytes:
+    """Render a frame-array animation to lossless animated WebP bytes; raises ValueError on error."""
+    ...

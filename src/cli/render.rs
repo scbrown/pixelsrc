@@ -35,6 +35,8 @@ pub fn run_render(
     strict: bool,
     scale: u8,
     gif_output: bool,
+    apng_output: bool,
+    webp_output: bool,
     spritesheet_output: bool,
     _emoji_output: bool,
     animation_filter: Option<&str>,
@@ -54,6 +56,12 @@ pub fn run_render(
     origin: Option<&str>,
     fps: Option<u32>,
 ) -> ExitCode {
+    if frames.is_some() && (apng_output || webp_output) {
+        eprintln!(
+            "Error: --apng and --webp require an animation, and cannot be combined with --frames"
+        );
+        return ExitCode::from(EXIT_INVALID_ARGS);
+    }
     let mut files = Vec::new();
     for input in inputs {
         if input.is_dir() {
@@ -87,7 +95,12 @@ pub fn run_render(
     }
     if aa_config.enabled
         && aa_config.algorithm.is_enabled()
-        && (gif_output || spritesheet_output || frames.is_some() || format.is_some())
+        && (gif_output
+            || apng_output
+            || webp_output
+            || spritesheet_output
+            || frames.is_some()
+            || format.is_some())
     {
         eprintln!("Error: --antialias is supported for PNG sprite/composition renders, not animation, particle or atlas output");
         return ExitCode::from(EXIT_INVALID_ARGS);
@@ -378,7 +391,7 @@ pub fn run_render(
     }
 
     // Handle animation rendering (--gif or --spritesheet)
-    if gif_output || spritesheet_output {
+    if gif_output || apng_output || webp_output || spritesheet_output {
         return run_animation_render(
             input,
             output,
@@ -393,6 +406,8 @@ pub fn run_render(
             strict,
             scale,
             gif_output,
+            apng_output,
+            webp_output,
             animation_filter,
             fps,
         );
@@ -1237,6 +1252,8 @@ fn run_animation_render(
     strict: bool,
     scale: u8,
     gif_output: bool,
+    apng_output: bool,
+    webp_output: bool,
     animation_filter: Option<&str>,
     fps: Option<u32>,
 ) -> ExitCode {
@@ -1574,7 +1591,13 @@ fn run_animation_render(
         path.to_path_buf()
     } else {
         // Default: input_animation.gif or input_animation.png
-        let extension = if gif_output { "gif" } else { "png" };
+        let extension = if gif_output {
+            "gif"
+        } else if webp_output {
+            "webp"
+        } else {
+            "png"
+        };
         let stem = input.file_stem().unwrap_or_default().to_string_lossy();
         input
             .parent()
@@ -1583,7 +1606,31 @@ fn run_animation_render(
     };
 
     // Output as GIF or spritesheet
-    if gif_output {
+    if apng_output || webp_output {
+        let durations = if rendered_durations.is_empty() {
+            vec![frame_duration; frame_images.len()]
+        } else {
+            rendered_durations
+        };
+        let format = if apng_output {
+            crate::animated_output::AnimationFormat::Apng
+        } else {
+            crate::animated_output::AnimationFormat::Webp
+        };
+        let result =
+            crate::animated_output::encode(&frame_images, &durations, animation.loops(), format)
+                .and_then(|bytes| {
+                    if let Some(parent) = output_path.parent().filter(|p| !p.as_os_str().is_empty())
+                    {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    std::fs::write(&output_path, bytes).map_err(Into::into)
+                });
+        if let Err(error) = result {
+            eprintln!("Error: Failed to save animation '{}': {error}", output_path.display());
+            return ExitCode::from(EXIT_ERROR);
+        }
+    } else if gif_output {
         let result = if !rendered_durations.is_empty() {
             render_gif_with_durations(
                 &frame_images,

@@ -808,13 +808,10 @@ impl BuildPipeline {
         &self,
         target: &BuildTarget,
     ) -> Result<Vec<std::path::PathBuf>, String> {
-        // Preview building will be implemented by downstream tasks
-        for source in &target.sources {
-            if !source.exists() {
-                return Err(format!("Source file not found: {}", source.display()));
-            }
-        }
-        Ok(vec![target.output.clone()])
+        crate::animated_output::build_preview(
+            target,
+            self.context.config().animations.preview_scale,
+        )
     }
 
     /// Build an export target.
