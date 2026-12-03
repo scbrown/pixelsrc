@@ -13,7 +13,9 @@ mod transform;
 mod variant;
 
 // Re-export all public types
-pub use animation::{Animation, Attachment, AttachmentKeyframe, CssKeyframe, FollowMode};
+pub use animation::{
+    Animation, Attachment, AttachmentKeyframe, CssKeyframe, FollowMode, RegionKeyframe,
+};
 pub use composition::{Composition, CompositionLayer};
 pub use core::{parse_css_duration, Duration, VarOr};
 pub use import::Import;
@@ -1397,6 +1399,7 @@ mod tests {
             transform: Some("scale(2)".to_string()),
             opacity: Some(0.8),
             offset: Some([5, 10]),
+            regions: None,
         };
         let json = serde_json::to_string(&kf).unwrap();
         let parsed: CssKeyframe = serde_json::from_str(&json).unwrap();

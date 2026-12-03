@@ -27,6 +27,8 @@ translations/scales and quarter-turn rotations. Higher `z` draws on top.
 Frame arrays use `frames: ['coin','coin']`, `duration: 100` and optional
 `frame_durations: [100,'200ms']`. CSS keyframes interpolate offset, opacity and
 supported transforms over total duration. Scale factors must satisfy `0 < s <= 64`.
+Keyframe `regions: {jaw: {translate: [0, 3]}}` animate one region inside the
+sprite (`translate`, `opacity`, `transform`, `token`); dependents re-resolve per frame.
 Position-following attachment chains support anchors, frame delays and explicit
 offsets; velocity/rotation following and spring settings are errors.
 

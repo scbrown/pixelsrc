@@ -1329,13 +1329,14 @@ fn run_animation_render(
     // Palette cycling is used when animation has palette_cycle defined
     let (mut frame_images, frame_duration) = if animation.keyframes.is_some() {
         let sampled = crate::keyframes::Timeline::new(animation).and_then(|timeline| {
-            timeline.render(fps.unwrap_or(10), |name| {
+            timeline.render(fps.unwrap_or(10), |name, pose| {
                 if !sprite_registry.contains(name) {
                     return Err(format!("keyframe sprite '{name}' not found"));
                 }
-                let resolved = sprite_registry
+                let mut resolved = sprite_registry
                     .resolve(name, palette_registry, strict)
                     .map_err(|e| format!("keyframe sprite '{name}': {e}"))?;
+                crate::keyframes::apply_pose(&mut resolved, pose)?;
                 for warning in &resolved.warnings {
                     all_warnings.push(format!("sprite '{name}': {}", warning.message));
                 }
