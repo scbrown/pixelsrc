@@ -35,6 +35,7 @@
 //! ```
 
 pub mod analyze;
+pub mod animated_output;
 pub mod animation;
 pub mod antialias;
 pub mod atlas;
@@ -76,9 +77,11 @@ pub mod path;
 pub mod prime;
 pub mod region_transform;
 pub mod registry;
+pub mod render_options;
 pub mod renderer;
 pub mod resolve_imports;
 pub mod scaffold;
+mod scene;
 pub mod shapes;
 pub mod spritesheet;
 pub mod state;

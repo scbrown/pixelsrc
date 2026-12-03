@@ -27,6 +27,7 @@ use super::{EXIT_ERROR, EXIT_INVALID_ARGS, EXIT_SUCCESS};
 /// Execute the render command
 #[allow(clippy::too_many_arguments)]
 pub fn run_render(
+    palette: &[String],
     inputs: &[PathBuf],
     output: Option<&std::path::Path>,
     sprite_filter: Option<&str>,
@@ -34,6 +35,8 @@ pub fn run_render(
     strict: bool,
     scale: u8,
     gif_output: bool,
+    apng_output: bool,
+    webp_output: bool,
     spritesheet_output: bool,
     _emoji_output: bool,
     animation_filter: Option<&str>,
@@ -53,6 +56,12 @@ pub fn run_render(
     origin: Option<&str>,
     fps: Option<u32>,
 ) -> ExitCode {
+    if frames.is_some() && (apng_output || webp_output) {
+        eprintln!(
+            "Error: --apng and --webp require an animation, and cannot be combined with --frames"
+        );
+        return ExitCode::from(EXIT_INVALID_ARGS);
+    }
     let mut files = Vec::new();
     for input in inputs {
         if input.is_dir() {
@@ -86,7 +95,12 @@ pub fn run_render(
     }
     if aa_config.enabled
         && aa_config.algorithm.is_enabled()
-        && (gif_output || spritesheet_output || frames.is_some() || format.is_some())
+        && (gif_output
+            || apng_output
+            || webp_output
+            || spritesheet_output
+            || frames.is_some()
+            || format.is_some())
     {
         eprintln!("Error: --antialias is supported for PNG sprite/composition renders, not animation, particle or atlas output");
         return ExitCode::from(EXIT_INVALID_ARGS);
@@ -204,6 +218,13 @@ pub fn run_render(
         return ExitCode::from(EXIT_ERROR);
     }
 
+    let options = match crate::render_options::RenderOptions::from_palette_args(palette) {
+        Ok(options) => options,
+        Err(error) => {
+            eprintln!("Error: {error}");
+            return ExitCode::from(EXIT_ERROR);
+        }
+    };
     // Build local palette registry and sprite registry, and collect sprites, animations, and compositions
     let mut local_palette_registry = PaletteRegistry::new();
     let mut local_sprite_registry = SpriteRegistry::new();
@@ -326,6 +347,20 @@ pub fn run_render(
     let sprite_registry =
         project_registry.as_ref().map(|r| &r.sprites).unwrap_or(&local_sprite_registry);
 
+    let swapped_registry;
+    let registry = if options.palette.is_empty() {
+        registry
+    } else {
+        swapped_registry = match options.palettes_for(registry, sprite_registry) {
+            Ok(registry) => registry,
+            Err(error) => {
+                eprintln!("Error: {error}");
+                return ExitCode::from(EXIT_ERROR);
+            }
+        };
+        &swapped_registry
+    };
+
     // Get the input file's parent directory for resolving includes
     let input_dir = input.parent().unwrap_or(std::path::Path::new("."));
 
@@ -356,7 +391,7 @@ pub fn run_render(
     }
 
     // Handle animation rendering (--gif or --spritesheet)
-    if gif_output || spritesheet_output {
+    if gif_output || apng_output || webp_output || spritesheet_output {
         return run_animation_render(
             input,
             output,
@@ -371,6 +406,8 @@ pub fn run_render(
             strict,
             scale,
             gif_output,
+            apng_output,
+            webp_output,
             animation_filter,
             fps,
         );
@@ -977,7 +1014,7 @@ fn run_composition_render(
 /// Render a composition to an image buffer
 /// Resolve sprite geometry and apply image transforms before caching composition inputs.
 #[allow(clippy::too_many_arguments)]
-fn render_composition_to_image(
+pub(crate) fn render_composition_to_image(
     comp: &Composition,
     compositions: &HashMap<String, Composition>,
     sprites: &HashMap<String, Sprite>,
@@ -1215,6 +1252,8 @@ fn run_animation_render(
     strict: bool,
     scale: u8,
     gif_output: bool,
+    apng_output: bool,
+    webp_output: bool,
     animation_filter: Option<&str>,
     fps: Option<u32>,
 ) -> ExitCode {
@@ -1290,13 +1329,14 @@ fn run_animation_render(
     // Palette cycling is used when animation has palette_cycle defined
     let (mut frame_images, frame_duration) = if animation.keyframes.is_some() {
         let sampled = crate::keyframes::Timeline::new(animation).and_then(|timeline| {
-            timeline.render(fps.unwrap_or(10), |name| {
+            timeline.render(fps.unwrap_or(10), |name, pose| {
                 if !sprite_registry.contains(name) {
                     return Err(format!("keyframe sprite '{name}' not found"));
                 }
-                let resolved = sprite_registry
+                let mut resolved = sprite_registry
                     .resolve(name, palette_registry, strict)
                     .map_err(|e| format!("keyframe sprite '{name}': {e}"))?;
+                crate::keyframes::apply_pose(&mut resolved, pose)?;
                 for warning in &resolved.warnings {
                     all_warnings.push(format!("sprite '{name}': {}", warning.message));
                 }
@@ -1552,7 +1592,13 @@ fn run_animation_render(
         path.to_path_buf()
     } else {
         // Default: input_animation.gif or input_animation.png
-        let extension = if gif_output { "gif" } else { "png" };
+        let extension = if gif_output {
+            "gif"
+        } else if webp_output {
+            "webp"
+        } else {
+            "png"
+        };
         let stem = input.file_stem().unwrap_or_default().to_string_lossy();
         input
             .parent()
@@ -1561,7 +1607,31 @@ fn run_animation_render(
     };
 
     // Output as GIF or spritesheet
-    if gif_output {
+    if apng_output || webp_output {
+        let durations = if rendered_durations.is_empty() {
+            vec![frame_duration; frame_images.len()]
+        } else {
+            rendered_durations
+        };
+        let format = if apng_output {
+            crate::animated_output::AnimationFormat::Apng
+        } else {
+            crate::animated_output::AnimationFormat::Webp
+        };
+        let result =
+            crate::animated_output::encode(&frame_images, &durations, animation.loops(), format)
+                .and_then(|bytes| {
+                    if let Some(parent) = output_path.parent().filter(|p| !p.as_os_str().is_empty())
+                    {
+                        std::fs::create_dir_all(parent)?;
+                    }
+                    std::fs::write(&output_path, bytes).map_err(Into::into)
+                });
+        if let Err(error) = result {
+            eprintln!("Error: Failed to save animation '{}': {error}", output_path.display());
+            return ExitCode::from(EXIT_ERROR);
+        }
+    } else if gif_output {
         let result = if !rendered_durations.is_empty() {
             render_gif_with_durations(
                 &frame_images,

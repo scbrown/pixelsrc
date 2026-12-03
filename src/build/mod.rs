@@ -26,6 +26,7 @@
 
 pub mod context;
 pub mod discovery;
+pub(crate) mod images;
 pub mod incremental;
 pub mod manifest;
 pub mod parallel;

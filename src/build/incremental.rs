@@ -134,6 +134,15 @@ impl IncrementalBuild {
 
     /// Check if a target needs to be rebuilt.
     pub fn needs_rebuild(&self, target: &BuildTarget) -> Result<bool, ManifestError> {
+        if self.context.config().atlases.get(&target.name).is_some_and(|a| !a.palette.is_empty()) {
+            return Ok(true);
+        }
+        if target.kind == crate::build::TargetKind::Image
+            && self.manifest.target_options.get(&target.id)
+                != Some(&crate::build::images::options(&self.context, target))
+        {
+            return Ok(true);
+        }
         if self.force {
             return Ok(true);
         }
@@ -147,7 +156,13 @@ impl IncrementalBuild {
         target: &BuildTarget,
         outputs: &[PathBuf],
     ) -> Result<(), ManifestError> {
-        self.manifest.record_build(&target.id, &target.sources, outputs)
+        self.manifest.record_build(&target.id, &target.sources, outputs)?;
+        if target.kind == crate::build::TargetKind::Image {
+            self.manifest
+                .target_options
+                .insert(target.id.clone(), crate::build::images::options(&self.context, target));
+        }
+        Ok(())
     }
 
     /// Save the manifest to disk.
@@ -171,9 +186,13 @@ impl IncrementalBuild {
         // Ensure output directory exists
         std::fs::create_dir_all(self.context.out_dir())?;
 
+        let images: Vec<_> =
+            ordered.iter().copied().filter(|t| t.kind == crate::build::TargetKind::Image).collect();
+        let objects = crate::build::images::load(&images, self.context.is_strict())
+            .map_err(BuildError::Build)?;
         // Execute each target
         for target in ordered {
-            let target_result = self.execute_target(target)?;
+            let target_result = self.execute_target(target, &objects)?;
 
             if target_result.status.is_failure() && self.fail_fast {
                 result.add_result(target_result);
@@ -187,7 +206,11 @@ impl IncrementalBuild {
     }
 
     /// Execute a single build target with incremental check.
-    fn execute_target(&mut self, target: &BuildTarget) -> Result<TargetResult, BuildError> {
+    fn execute_target(
+        &mut self,
+        target: &BuildTarget,
+        objects: &[crate::models::TtpObject],
+    ) -> Result<TargetResult, BuildError> {
         // Check if rebuild is needed
         let needs_rebuild = match self.needs_rebuild(target) {
             Ok(needs) => needs,
@@ -220,7 +243,11 @@ impl IncrementalBuild {
         }
 
         // Execute based on target kind
-        let build_result = self.execute_target_kind(target);
+        let build_result = if target.kind == crate::build::TargetKind::Image {
+            crate::build::images::render(&self.context, target, objects)
+        } else {
+            self.execute_target_kind(target)
+        };
         let duration = start.elapsed();
 
         match build_result {
@@ -251,6 +278,7 @@ impl IncrementalBuild {
         use crate::build::TargetKind;
 
         match target.kind {
+            TargetKind::Image => unreachable!("images use shared parsed sources"),
             TargetKind::Sprite => self.build_sprite(target),
             TargetKind::Atlas => self.build_atlas(target),
             TargetKind::Animation => self.build_animation(target),
@@ -271,6 +299,11 @@ impl IncrementalBuild {
 
     /// Build an atlas target.
     fn build_atlas(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
+        if self.context.config().atlases.get(&target.name).is_some_and(|a| !a.palette.is_empty()) {
+            let pipeline = crate::build::BuildPipeline::new(self.context.clone());
+            let registry = pipeline.load_project_registry().map_err(|e| e.to_string())?;
+            return pipeline.build_atlas(target, registry.as_ref());
+        }
         for source in &target.sources {
             if !source.exists() {
                 return Err(format!("Source file not found: {}", source.display()));
@@ -291,12 +324,10 @@ impl IncrementalBuild {
 
     /// Build an animation preview target.
     fn build_animation_preview(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        for source in &target.sources {
-            if !source.exists() {
-                return Err(format!("Source file not found: {}", source.display()));
-            }
-        }
-        Ok(vec![target.output.clone()])
+        crate::animated_output::build_preview(
+            target,
+            self.context.config().animations.preview_scale,
+        )
     }
 
     /// Build an export target.
@@ -605,7 +636,7 @@ mod tests {
         );
 
         let mut build = IncrementalBuild::new(ctx).with_save_manifest(false);
-        let result = build.execute_target(&target).unwrap();
+        let result = build.execute_target(&target, &[]).unwrap();
 
         assert!(result.status.is_failure());
     }

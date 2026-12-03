@@ -247,11 +247,24 @@ name = "coin-example"
 src = "src/pxl"
 out = "build"
 
-[defaults]
-scale = 2
+[[images]]
+sprite = "coin"
+scale = 3
+out = "build/coin-small.png"
+
+[[images]]
+sprite = "coin"
+scale = 6
+out = "build/coin-large.png"
 ```
 
-Run `pxl build` from the directory containing `pxl.toml`.
+Run `pxl build` from the directory containing `pxl.toml` to render both targets
+in one process. Each `[[images]]` entry selects a `sprite` (including variants)
+or a `composition`, a positive integer `scale`, and an `out` path relative to
+the project directory. An optional `palette = { FROM = "TO" }` applies the same
+simultaneous palette replacements as `pxl render --palette FROM=TO`.
+Unchanged targets are skipped; source, scale, palette, or output changes rebuild
+the affected target.
 `pxl build --dry-run` previews work; `pxl build --watch` rebuilds on changes.
 
 ## Workflow
@@ -283,3 +296,116 @@ Polylines are open strokes, with the same joins, caps and clipping as open SVG
 paths. `stroke-width` maps to `thickness` (default 1); specifying both is an
 error. `pxl fmt` preserves object versus array shapes, polygon strings, and the
 `stroke-width` spelling, including inside compound shapes.
+
+## Extracting an object
+
+`pxl extract scene.pxl -c NAME > standalone.pxl` prints the named object and
+every dependency in load order, once each. It follows sprite palettes, source
+and inheritance, variant and composition bases, sprite maps, positioned/nested
+layers, and animation frames, keyframes and sources. Comments immediately above
+objects travel with them. Included palettes are embedded, so the result can be
+moved and rendered independently. Missing references and cycles are errors.
+
+Use `--json` for names and kinds in the same order. Python exposes
+`Registry.closure(name)` after loading source; WASM exposes `closure(text, name)`
+and `Project.closure(name)` for projects with supplied include files.
+
+## Palette swaps at render time
+
+Keep geometry shared between themes and replace named palettes when rendering:
+
+```json5
+{type:'palette',name:'site_dark',colors:{ink:'#112233',accent:'#AA3322'}}
+{type:'palette',name:'site_light',colors:{ink:'#DDEEFF',accent:'#2277AA'}}
+{type:'sprite',name:'scene',size:[2,1],palette:'site_dark',regions:{ink:{points:[[0,0]]},accent:{points:[[1,0]]}}}
+```
+
+```bash
+pxl render themes.pxl -c scene --palette site_dark=site_light -o light.png
+pxl validate themes.pxl --palette site_dark=site_light
+```
+
+Repeat `--palette FROM=TO` for several replacements. Swaps are simultaneous, so
+`--palette a=b --palette b=a` exchanges two palettes. Variants and composition
+layers inherit the swapped colors; explicit variant color overrides still apply.
+Unknown source or destination palette names are errors. Both render and validate
+reject a replacement missing a used token and list the missing token names.
+Unused palette entries need not exist in the replacement. Omitting the option
+preserves the original output.
+
+An atlas build target in `pxl.toml` accepts the same mapping:
+
+```toml
+[project]
+name = "themes-example"
+src = "src/pxl"
+out = "build"
+
+[atlases.light]
+sources = ["*.pxl"]
+palette = { site_dark = "site_light" }
+```
+
+Run `pxl build` to render the configured target. Targets with palette swaps are
+rebuilt so changes to the mapping cannot reuse stale output.
+
+Embedded callers use `render_named_to_rgba_with_options(source, "scene",
+'{"palette":{"site_dark":"site_light"}}')` (WASM), or
+`pixelsrc.render(source, "scene", palette={"site_dark": "site_light"})` (Python).
+WASM also provides `render_named_to_png_with_options`; Python registries accept
+`registry.render("variant", palette={"site_dark": "site_light"})`.
+
+## Python generators
+
+Use `pixelsrc.Document` to build canonical `.pxl` with named palettes, region
+sprites, positioned compositions, and timed animation frames. The
+[Python guide](book/src/integrations/python.md) contains complete runnable
+examples, bitmap rect merging, reuse with source/variants, and validation.
+
+## Lossless animations with alpha
+
+Use APNG or animated WebP when frames need partial transparency or millisecond timing:
+
+```json5
+{type:'palette',name:'glow',colors:{x:'#FF880080'}}
+{type:'sprite',name:'a',size:[1,1],palette:'glow',regions:{x:{rect:[0,0,1,1]}}}
+{type:'sprite',name:'b',size:[1,1],palette:'glow',regions:{x:{rect:[0,0,1,1]}}}
+{type:'animation',name:'pulse',frames:['a','b'],frame_durations:[15,45],loop:true}
+```
+
+```bash
+pxl render pulse.pxl --animation pulse --apng -o pulse.png
+pxl render pulse.pxl --animation pulse --webp -o pulse.webp
+```
+
+Both formats are lossless, retain full eight-bit alpha, and use the same rendered
+frames as GIF. `--gif`, `--apng`, `--webp`, and `--spritesheet` are mutually
+exclusive. Per-frame GIF delays must be multiples of 10 ms; APNG/WebP accept
+15 ms. `loop:true` plays forever and `loop:false` plays once. Without `-o`,
+APNG uses `.png` and WebP uses `.webp`.
+
+WASM exports `render_to_apng(source, "pulse")` and
+`render_to_webp(source, "pulse")`, returning encoded bytes (empty on error).
+Python exports the same calls, returning `bytes` and raising `ValueError` on
+invalid input. These embedded calls render frame-array animations using sprite
+or composition names.
+
+Project animation previews select a container in `pxl.toml`:
+
+```toml
+[project]
+name = "animation-preview"
+src = "src/pxl"
+out = "build"
+
+[animations]
+sources = ["animations/*.pxl"]
+preview = true
+preview_format = "apng" # "gif" (default), "apng", or "webp"
+preview_scale = 1
+```
+
+APNG stores delays as a 16-bit numerator/denominator pair. Durations that cannot
+be represented exactly return an error. WebP supports delays up to 16777215 ms;
+frame dimensions are limited to 16384 pixels per side. Per-frame source overrides
+retain the supported 1–655350 ms range.

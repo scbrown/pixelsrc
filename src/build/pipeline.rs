@@ -101,7 +101,7 @@ impl BuildPipeline {
     ///
     /// This is Pass 1 of the two-pass build architecture: parse all files
     /// into shared registries so that Pass 2 can resolve cross-file references.
-    fn load_project_registry(&self) -> Result<Option<ProjectRegistry>, BuildError> {
+    pub(crate) fn load_project_registry(&self) -> Result<Option<ProjectRegistry>, BuildError> {
         let src_dir = self.context.src_dir();
         if !src_dir.exists() {
             return Ok(None);
@@ -154,12 +154,17 @@ impl BuildPipeline {
             fs::create_dir_all(self.context.out_dir())?;
         }
 
+        let images: Vec<_> =
+            ordered.iter().copied().filter(|t| t.kind == TargetKind::Image).collect();
+        let objects = crate::build::images::load(&images, self.context.is_strict())
+            .map_err(BuildError::Build)?;
         // Pass 1: Load all project files into shared registries
-        let project_registry = self.load_project_registry()?;
+        let project_registry =
+            if images.len() == ordered.len() { None } else { self.load_project_registry()? };
 
         // Pass 2: Execute each target using shared registries
         for target in ordered {
-            let target_result = self.execute_target(target, project_registry.as_ref());
+            let target_result = self.execute_target(target, project_registry.as_ref(), &objects);
 
             if target_result.status.is_failure() && self.fail_fast {
                 result.add_result(target_result);
@@ -177,6 +182,7 @@ impl BuildPipeline {
         &self,
         target: &BuildTarget,
         project_registry: Option<&ProjectRegistry>,
+        objects: &[TtpObject],
     ) -> TargetResult {
         let start = Instant::now();
 
@@ -201,6 +207,7 @@ impl BuildPipeline {
 
         // Execute based on target kind
         let build_result = match target.kind {
+            TargetKind::Image => crate::build::images::render(&self.context, target, objects),
             TargetKind::Sprite => self.build_sprite(target, project_registry),
             TargetKind::Atlas => self.build_atlas(target, project_registry),
             TargetKind::Animation => self.build_animation(target),
@@ -470,7 +477,7 @@ impl BuildPipeline {
     ///
     /// When a project registry is available (two-pass mode), cross-file
     /// references are resolved via the shared registries.
-    fn build_atlas(
+    pub(crate) fn build_atlas(
         &self,
         target: &BuildTarget,
         project_registry: Option<&ProjectRegistry>,
@@ -593,7 +600,7 @@ impl BuildPipeline {
 
             // Select registries with import support
             let has_file_imports = !file_imports.is_empty();
-            let (effective_palette_reg, effective_sprite_reg) = if has_file_imports {
+            let (mut effective_palette_reg, effective_sprite_reg) = if has_file_imports {
                 if let Some(pr) = project_registry {
                     for palette_name in pr.palette_names() {
                         if let Some(loc) = pr.palette_location(palette_name) {
@@ -616,6 +623,13 @@ impl BuildPipeline {
             } else {
                 (local_palette_registry, local_sprite_registry)
             };
+
+            let options =
+                crate::render_options::RenderOptions { palette: atlas_config.palette.clone() };
+            if !options.palette.is_empty() {
+                effective_palette_reg =
+                    options.palettes_for(&effective_palette_reg, &effective_sprite_reg)?;
+            }
 
             let palette_registry = &effective_palette_reg;
             let sprite_registry = &effective_sprite_reg;
@@ -801,13 +815,10 @@ impl BuildPipeline {
         &self,
         target: &BuildTarget,
     ) -> Result<Vec<std::path::PathBuf>, String> {
-        // Preview building will be implemented by downstream tasks
-        for source in &target.sources {
-            if !source.exists() {
-                return Err(format!("Source file not found: {}", source.display()));
-            }
-        }
-        Ok(vec![target.output.clone()])
+        crate::animated_output::build_preview(
+            target,
+            self.context.config().animations.preview_scale,
+        )
     }
 
     /// Build an export target.
@@ -1079,7 +1090,7 @@ mod tests {
             std::path::PathBuf::from("/output/missing.png"),
         );
 
-        let result = pipeline.execute_target(&target, None);
+        let result = pipeline.execute_target(&target, None, &[]);
         assert!(result.status.is_failure());
     }
 
@@ -1102,7 +1113,7 @@ mod tests {
 
         let target = BuildTarget::sprite("red_dot".to_string(), sprite_file, output_file.clone());
 
-        let result = pipeline.execute_target(&target, None);
+        let result = pipeline.execute_target(&target, None, &[]);
         assert!(result.status.is_success(), "Expected success, got: {:?}", result.status);
         assert!(output_file.exists(), "Output PNG file should exist");
 
@@ -1121,6 +1132,7 @@ mod tests {
         atlases.insert(
             atlas_name.to_string(),
             ConfigAtlas {
+                palette: Default::default(),
                 sources: sources.into_iter().map(String::from).collect(),
                 max_size: [1024, 1024],
                 padding: Some(0),
@@ -1177,7 +1189,7 @@ mod tests {
             output_file.clone(),
         );
 
-        let result = pipeline.execute_target(&target, None);
+        let result = pipeline.execute_target(&target, None, &[]);
         assert!(result.status.is_success(), "Expected success, got: {:?}", result.status);
 
         // Verify PNG was created
@@ -1214,7 +1226,7 @@ mod tests {
         let target =
             BuildTarget::atlas("player".to_string(), vec![sprite_file], output_file.clone());
 
-        let result = pipeline.execute_target(&target, None);
+        let result = pipeline.execute_target(&target, None, &[]);
         assert!(result.status.is_success(), "Expected success, got: {:?}", result.status);
 
         // Verify JSON contains metadata
@@ -1247,7 +1259,7 @@ mod tests {
         let target =
             BuildTarget::atlas("empty".to_string(), vec![palette_file], output_file.clone());
 
-        let result = pipeline.execute_target(&target, None);
+        let result = pipeline.execute_target(&target, None, &[]);
         assert!(result.status.is_failure(), "Should fail when no sprites found");
     }
 
@@ -1290,7 +1302,7 @@ mod tests {
 
         // Build sprite with project registry (Pass 2)
         let target = BuildTarget::sprite("dot".to_string(), sprite_file, output_file.clone());
-        let result = pipeline.execute_target(&target, project_registry.as_ref());
+        let result = pipeline.execute_target(&target, project_registry.as_ref(), &[]);
 
         assert!(
             result.status.is_success(),
@@ -1342,7 +1354,7 @@ mod tests {
             vec![sprite_file, shield_file],
             output_file.clone(),
         );
-        let result = pipeline.execute_target(&target, project_registry.as_ref());
+        let result = pipeline.execute_target(&target, project_registry.as_ref(), &[]);
 
         assert!(
             result.status.is_success(),
@@ -1393,6 +1405,7 @@ mod tests {
         atlases.insert(
             "ui".to_string(),
             ConfigAtlas {
+                palette: Default::default(),
                 sources: vec!["sprites/**/*.pxl".to_string()],
                 max_size: [1024, 1024],
                 padding: Some(0),
@@ -1445,7 +1458,7 @@ mod tests {
 
         let target =
             BuildTarget::sprite("green_dot".to_string(), variant_file, output_file.clone());
-        let result = pipeline.execute_target(&target, project_registry.as_ref());
+        let result = pipeline.execute_target(&target, project_registry.as_ref(), &[]);
 
         assert!(
             result.status.is_success(),
@@ -1473,7 +1486,7 @@ mod tests {
         let project_registry = pipeline.load_project_registry().unwrap();
 
         let target = BuildTarget::sprite("pixel".to_string(), sprite_file, output_file.clone());
-        let result = pipeline.execute_target(&target, project_registry.as_ref());
+        let result = pipeline.execute_target(&target, project_registry.as_ref(), &[]);
 
         assert!(
             result.status.is_success(),
@@ -1517,7 +1530,7 @@ mod tests {
 
         let target =
             BuildTarget::sprite("test_local".to_string(), sprite_file, output_file.clone());
-        let result = pipeline.execute_target(&target, project_registry.as_ref());
+        let result = pipeline.execute_target(&target, project_registry.as_ref(), &[]);
 
         // Should succeed — the shared palette is available (one of the two)
         assert!(result.status.is_success(), "Should resolve palette: {:?}", result.status);
@@ -1558,7 +1571,7 @@ mod tests {
         let project_registry = pipeline.load_project_registry().unwrap();
 
         let target = BuildTarget::sprite("dot".to_string(), sprite_file, output_file.clone());
-        let result = pipeline.execute_target(&target, project_registry.as_ref());
+        let result = pipeline.execute_target(&target, project_registry.as_ref(), &[]);
 
         assert!(result.status.is_success(), "Import should resolve palette: {:?}", result.status);
         assert!(output_file.exists(), "Output PNG should exist");
@@ -1602,7 +1615,7 @@ mod tests {
         let pipeline = BuildPipeline::new(ctx);
 
         let target = BuildTarget::sprite("icon".to_string(), sprite_file, output_file.clone());
-        let result = pipeline.execute_target(&target, None);
+        let result = pipeline.execute_target(&target, None, &[]);
 
         assert!(
             result.status.is_success(),
@@ -1642,7 +1655,7 @@ mod tests {
         let project_registry = pipeline.load_project_registry().unwrap();
 
         let target = BuildTarget::sprite("pixel".to_string(), sprite_file, output_file.clone());
-        let result = pipeline.execute_target(&target, project_registry.as_ref());
+        let result = pipeline.execute_target(&target, project_registry.as_ref(), &[]);
 
         assert!(result.status.is_success(), "Aliased import should resolve: {:?}", result.status);
         assert!(output_file.exists(), "Output PNG should exist");

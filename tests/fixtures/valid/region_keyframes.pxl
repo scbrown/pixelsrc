@@ -1,0 +1,13 @@
+// Per-region keyframes: the jaw drops, the eye glows, the socket re-resolves.
+{type: "palette", name: "p", colors: {_: "transparent", head: "#C0C0C0", jaw: "#808080", eye: "#000000", glow: "#FF0000", socket: "#202020"}}
+{type: "sprite", name: "face", size: [8, 8], palette: "p", regions: {
+  head: {rect: [1, 0, 6, 4], z: 0},
+  eye: {rect: [2, 1, 1, 1], z: 2},
+  jaw: {rect: [2, 4, 4, 2], z: 1},
+  socket: {rect: [1, 4, 6, 3], except: ["jaw"], z: 0},
+}}
+{type: "animation", name: "laugh", duration: "400ms", timing_function: "steps(2)", keyframes: {
+  "0%": {sprite: "face", regions: {jaw: {translate: [0, 0]}}},
+  "50%": {regions: {jaw: {translate: [0, 1]}, eye: {token: "glow"}}},
+  "100%": {regions: {jaw: {translate: [0, 0]}}},
+}}

@@ -211,6 +211,9 @@ fn default_padding() -> u32 {
 /// Atlas configuration for sprite packing
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AtlasConfig {
+    /// Named palette replacements applied to this build target.
+    #[serde(default)]
+    pub palette: std::collections::BTreeMap<String, String>,
     /// Glob patterns for sprite sources
     pub sources: Vec<String>,
     /// Maximum atlas dimensions [width, height]
@@ -243,6 +246,9 @@ pub struct AnimationsConfig {
     /// Generate preview GIFs
     #[serde(default)]
     pub preview: bool,
+    /// Preview container: gif (default), apng, or webp.
+    #[serde(default = "default_preview_format")]
+    pub preview_format: crate::animated_output::AnimationFormat,
     /// Scale factor for previews
     #[serde(default = "default_scale")]
     pub preview_scale: u32,
@@ -256,10 +262,15 @@ impl Default for AnimationsConfig {
         Self {
             sources: default_animation_sources(),
             preview: false,
+            preview_format: default_preview_format(),
             preview_scale: default_scale(),
             sheet_layout: SheetLayout::default(),
         }
     }
+}
+
+fn default_preview_format() -> crate::animated_output::AnimationFormat {
+    crate::animated_output::AnimationFormat::Gif
 }
 
 fn default_animation_sources() -> Vec<String> {
@@ -473,6 +484,33 @@ impl Default for WatchConfig {
     }
 }
 
+/// A named PNG render with its own scale and palette replacements.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImageConfig {
+    /// Composition to render (mutually exclusive with sprite).
+    pub composition: Option<String>,
+    /// Sprite or variant to render.
+    pub sprite: Option<String>,
+    /// Positive integer nearest-neighbor scale.
+    pub scale: i64,
+    /// Output path relative to the project root.
+    pub out: PathBuf,
+    /// Simultaneous named palette replacements.
+    #[serde(default)]
+    pub palette: std::collections::BTreeMap<String, String>,
+}
+
+impl ImageConfig {
+    /// Target label used in diagnostics.
+    pub fn label(&self) -> String {
+        format!(
+            "image '{}' ({})",
+            self.out.display(),
+            self.composition.as_deref().or(self.sprite.as_deref()).unwrap_or("unnamed")
+        )
+    }
+}
+
 /// Complete pxl.toml configuration
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PxlConfig {
@@ -490,6 +528,9 @@ pub struct PxlConfig {
     /// Default settings
     #[serde(default)]
     pub defaults: DefaultsConfig,
+    /// Named image renders.
+    #[serde(default)]
+    pub images: Vec<ImageConfig>,
     /// Atlas definitions
     #[serde(default)]
     pub atlases: HashMap<String, AtlasConfig>,
@@ -529,6 +570,27 @@ impl PxlConfig {
     /// Validate the configuration and return any errors
     pub fn validate(&self) -> Vec<ConfigValidationError> {
         let mut errors = Vec::new();
+
+        let mut outputs = std::collections::HashSet::new();
+        for image in &self.images {
+            let message = if image.scale <= 0 || image.scale > u32::MAX as i64 {
+                Some("scale must be a positive 32-bit integer")
+            } else if image.composition.is_some() == image.sprite.is_some() {
+                Some("specify exactly one of composition or sprite")
+            } else if image.out.as_os_str().is_empty() {
+                Some("out must not be empty")
+            } else if !outputs.insert(image.out.components().collect::<PathBuf>()) {
+                Some("duplicate out path")
+            } else {
+                None
+            };
+            if let Some(message) = message {
+                errors.push(ConfigValidationError {
+                    field: image.label(),
+                    message: message.to_string(),
+                });
+            }
+        }
 
         // Validate project.name is non-empty
         if self.project.name.is_empty() {

@@ -10,7 +10,6 @@ use crate::models::{
     Variant,
 };
 use std::collections::HashMap;
-use std::io::Cursor;
 
 /// Format pixelsrc content for readability.
 ///
@@ -21,29 +20,28 @@ use std::io::Cursor;
 ///
 /// Returns the formatted content with blank lines between objects.
 pub fn format_pixelsrc(content: &str) -> Result<String, String> {
-    let reader = Cursor::new(content);
-    let deserializer = serde_json::Deserializer::from_reader(reader);
-    let iterator = deserializer.into_iter::<TtpObject>();
-
+    let mut remaining = content;
     let mut output = String::new();
-    let mut first = true;
-
-    for item in iterator {
-        match item {
-            Ok(obj) => {
-                if !first {
-                    output.push('\n'); // Blank line between objects
-                }
-                first = false;
-                output.push_str(&format_object(&obj));
-                output.push('\n');
-            }
-            Err(e) => {
-                if e.is_eof() {
-                    break;
-                }
-                return Err(format!("Parse error at line {}: {}", e.line(), e));
-            }
+    while !remaining.trim_start().is_empty() {
+        remaining = remaining.trim_start();
+        if !output.is_empty() {
+            output.push('\n');
+        }
+        // Generated document comments are standalone JSON5 line comments.
+        // Read them between objects, never by stripping text inside JSON strings.
+        if remaining.starts_with("//") {
+            let end = remaining.find('\n').unwrap_or(remaining.len());
+            output.push_str(&remaining[..end]);
+            output.push('\n');
+            remaining = &remaining[end..];
+            continue;
+        }
+        let mut objects = serde_json::Deserializer::from_str(remaining).into_iter::<TtpObject>();
+        if let Some(item) = objects.next() {
+            let obj = item.map_err(|e| format!("Parse error: {e}"))?;
+            output.push_str(&format_object(&obj));
+            output.push('\n');
+            remaining = &remaining[objects.byte_offset()..];
         }
     }
 
@@ -336,6 +334,10 @@ fn format_animation(anim: &Animation) -> String {
         s.push_str(&format!(r#", "duration": {}"#, duration));
     }
 
+    if let Some(durations) = &anim.frame_durations {
+        s.push_str(&format!(", \"frame_durations\": {}", serde_json::json!(durations)));
+    }
+
     // Loop (if specified as false - true is default)
     if let Some(loops) = anim.r#loop {
         if !loops {
@@ -372,6 +374,9 @@ fn format_variant(variant: &Variant) -> String {
     }
 
     s.push('}');
+    if let Some(transform) = &variant.transform {
+        s.push_str(&format!(", \"transform\": {}", serde_json::json!(transform)));
+    }
     if !variant.tokens.is_empty() {
         s.push_str(&format!(", \"tokens\": {}", format_inline_palette(&variant.tokens)));
     }
@@ -553,6 +558,15 @@ mod tests {
     }
 
     #[test]
+    fn test_format_preserves_generated_comments() {
+        let input = "// heading\n// https://example.com\n{\"type\":\"palette\",\"name\":\"p\",\"colors\":{\"a\":\"#fff\"}}\n// trailing";
+        let formatted = format_pixelsrc(input).unwrap();
+        assert!(formatted.starts_with("// heading\n\n// https://example.com\n"));
+        assert!(formatted.ends_with("// trailing\n"));
+        assert_eq!(format_pixelsrc(&formatted).unwrap(), formatted);
+    }
+
+    #[test]
     fn test_format_pixelsrc_roundtrip() {
         let input = r##"{"type": "palette", "name": "p", "colors": {"a": "#FF0000"}}
 {"type": "sprite", "name": "s", "size": [2, 2], "palette": "p", "regions": {"a": {"rect": [0, 0, 2, 2], "z": 0}}}"##;
@@ -560,7 +574,7 @@ mod tests {
         let formatted = format_pixelsrc(input).unwrap();
 
         // Should parse the formatted output successfully
-        let reader = Cursor::new(&formatted);
+        let reader = std::io::Cursor::new(&formatted);
         let deserializer = serde_json::Deserializer::from_reader(reader);
         let objects: Vec<TtpObject> = deserializer.into_iter().filter_map(|r| r.ok()).collect();
 

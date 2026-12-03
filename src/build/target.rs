@@ -8,6 +8,8 @@ use std::path::PathBuf;
 /// Type of build target.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum TargetKind {
+    /// Named image render.
+    Image,
     /// Individual sprite render
     Sprite,
     /// Texture atlas combining multiple sprites
@@ -23,6 +25,7 @@ pub enum TargetKind {
 impl std::fmt::Display for TargetKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            TargetKind::Image => write!(f, "image"),
             TargetKind::Sprite => write!(f, "sprite"),
             TargetKind::Atlas => write!(f, "atlas"),
             TargetKind::Animation => write!(f, "animation"),

@@ -62,7 +62,11 @@ fn every_primer_format_example_validates_and_renders() {
                     kind => panic!("unhandled primer example type {kind}"),
                 };
                 let animation = selector == "--animation";
-                let path = dir.path().join(if animation { "out.gif" } else { "out.png" });
+                let requires_ms = value["frame_durations"].as_array().is_some_and(|delays| {
+                    delays.iter().any(|delay| delay.as_u64().is_some_and(|ms| ms % 10 != 0))
+                });
+                let path =
+                    dir.path().join(if animation && !requires_ms { "out.gif" } else { "out.png" });
                 let mut command = Command::new(env!("CARGO_BIN_EXE_pxl"));
                 command
                     .arg("render")
@@ -72,7 +76,7 @@ fn every_primer_format_example_validates_and_renders() {
                     .arg("-o")
                     .arg(&path);
                 if animation {
-                    command.arg("--gif");
+                    command.arg(if requires_ms { "--apng" } else { "--gif" });
                 }
                 let output = command.output().unwrap();
                 let stdout = String::from_utf8_lossy(&output.stdout);
@@ -91,9 +95,15 @@ fn every_primer_format_example_validates_and_renders() {
         for config in blocks(&document, "toml") {
             let dir = tempfile::tempdir().unwrap();
             std::fs::create_dir_all(dir.path().join("src/pxl")).unwrap();
-            std::fs::write(dir.path().join("pxl.toml"), config).unwrap();
+            std::fs::write(dir.path().join("pxl.toml"), &config).unwrap();
             let coin = examples.iter().find(|example| example.contains("name:'coin'")).unwrap();
             std::fs::write(dir.path().join("src/pxl/coin.pxl"), coin).unwrap();
+            if config.contains("palette = {") {
+                // A palette-swap target needs the themes example its mapping names.
+                let themes =
+                    examples.iter().find(|example| example.contains("name:'site_dark'")).unwrap();
+                std::fs::write(dir.path().join("src/pxl/themes.pxl"), themes).unwrap();
+            }
             success(
                 Command::new(env!("CARGO_BIN_EXE_pxl"))
                     .arg("build")

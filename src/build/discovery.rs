@@ -108,6 +108,20 @@ pub fn create_build_plan(ctx: &BuildContext) -> Result<BuildPlan, DiscoveryError
     let src_dir = ctx.src_dir();
     let out_dir = ctx.out_dir();
 
+    if !ctx.config().images.is_empty() {
+        let sources = discover_files(&src_dir, "**/*")?;
+        for (index, image) in ctx.config().images.iter().enumerate() {
+            plan.add_target(BuildTarget {
+                id: format!("image:{index}"),
+                kind: crate::build::TargetKind::Image,
+                name: index.to_string(),
+                sources: sources.clone(),
+                output: ctx.project_root().join(&image.out),
+                dependencies: vec![],
+            });
+        }
+    }
+
     // Create atlas targets
     for (name, atlas_config) in &ctx.config().atlases {
         let sources = discover_atlas_sources(&src_dir, atlas_config)?;
@@ -130,7 +144,12 @@ pub fn create_build_plan(ctx: &BuildContext) -> Result<BuildPlan, DiscoveryError
 
         // Add preview target if enabled
         if ctx.config().animations.preview {
-            let preview_output = out_dir.join("animations").join(format!("{}.gif", name));
+            let extension = match ctx.config().animations.preview_format {
+                crate::animated_output::AnimationFormat::Gif => "gif",
+                crate::animated_output::AnimationFormat::Apng => "png",
+                crate::animated_output::AnimationFormat::Webp => "webp",
+            };
+            let preview_output = out_dir.join("animations").join(format!("{name}.{extension}"));
             plan.add_target(BuildTarget::animation_preview(name, source, preview_output));
         }
     }

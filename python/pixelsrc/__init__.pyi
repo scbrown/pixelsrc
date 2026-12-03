@@ -309,6 +309,10 @@ class ImportResult:
 # -- Stateful API --
 
 class Registry:
+    def closure(self, name: str) -> str:
+        """Extract an object and its dependencies as standalone PXL; errors raise ValueError."""
+        ...
+
     """A stateful registry that accumulates palettes and sprites from PXL content.
 
     Unlike the stateless ``render_to_png`` / ``render_to_rgba`` functions,
@@ -389,3 +393,14 @@ class Registry:
     def render_all(self) -> dict[str, bytes]:
         """Render all sprites and return a dict mapping sprite name to PNG bytes."""
         ...
+
+from pixelsrc.builder import Animation as Animation, Composition as Composition, Document as Document, Palette as Palette, Sprite as Sprite
+
+def render_to_apng(source: str, animation: str) -> bytes:
+    """Render a frame-array animation to lossless APNG bytes; raises ValueError on error."""
+    ...
+
+
+def render_to_webp(source: str, animation: str) -> bytes:
+    """Render a frame-array animation to lossless animated WebP bytes; raises ValueError on error."""
+    ...

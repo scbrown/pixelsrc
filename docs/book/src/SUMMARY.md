@@ -46,6 +46,7 @@
 - [import](cli/import.md)
 - [validate](cli/validate.md)
 - [fmt](cli/fmt.md)
+- [extract](cli/extract.md)
 - [explain](cli/explain.md)
 - [diff](cli/diff.md)
 - [suggest](cli/suggest.md)
@@ -68,6 +69,7 @@
 
 # Integrations
 
+- [Python](integrations/python.md)
 - [WASM Module](integrations/wasm.md)
 - [Obsidian Plugin](integrations/obsidian.md)
 - [Web Editor](integrations/web-editor.md)

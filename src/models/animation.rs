@@ -38,6 +38,40 @@ pub struct CssKeyframe {
     /// Position offset at this keyframe `[x, y]`
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub offset: Option<[i32; 2]>,
+    /// Per-region properties at this keyframe, keyed by region name of the
+    /// displayed sprite. Each region track interpolates independently.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub regions: Option<HashMap<String, RegionKeyframe>>,
+}
+
+/// Properties of one region of the displayed sprite at a keyframe.
+///
+/// `translate` and `opacity` interpolate between the keyframes that set them;
+/// `transform` and `token` are discrete and hold from the last keyframe that
+/// sets them. Regions that read an animated region (`fill: "inside(...)"`,
+/// `except`, `within`) are re-resolved for every sampled frame.
+///
+/// ```
+/// use pixelsrc::models::RegionKeyframe;
+///
+/// let jaw: RegionKeyframe = serde_json::from_str(r#"{"translate": [0, 3]}"#).unwrap();
+/// assert_eq!(jaw.translate, Some([0, 3]));
+/// ```
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct RegionKeyframe {
+    /// Offset added to the region's own `translate`, in pixels `[x, y]`.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub translate: Option<[i32; 2]>,
+    /// Region transform (same syntax as a region's `transform`), replacing it.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub transform: Option<String>,
+    /// Opacity multiplier for the region's color (0.0 to 1.0).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub opacity: Option<f64>,
+    /// Draw the region in another palette token's color (blinks, glows).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub token: Option<String>,
 }
 
 /// Motion follow mode for secondary motion attachments.
@@ -214,7 +248,8 @@ impl Animation {
             .unwrap_or(Self::DEFAULT_DURATION_MS)
     }
 
-    /// Resolve per-frame timing overrides, validating GIF's representable range.
+    /// Resolve per-frame timing overrides within the supported source timing range.
+    /// Container-specific precision is checked by the selected output encoder.
     /// Returns `None` when the existing uniform timing contract applies.
     pub fn frame_durations_ms(&self) -> Result<Option<Vec<u32>>, String> {
         let Some(durations) = &self.frame_durations else { return Ok(None) };

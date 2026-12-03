@@ -7,11 +7,12 @@ mod agent;
 mod build;
 mod draw;
 mod explain;
+mod extract;
 mod import;
 mod info;
 mod install;
 mod mask;
-mod render;
+pub(crate) mod render;
 pub mod scaffold;
 mod show;
 mod validate;
@@ -69,8 +70,22 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Commands {
+    /// Extract a named object with all dependencies as a standalone document
+    Extract {
+        /// Input Pixelsrc file
+        input: PathBuf,
+        /// Name of any object (sprite, composition, animation, palette, ...)
+        #[arg(short = 'c', long = "name")]
+        name: String,
+        /// Print names and kinds only, in dependency order
+        #[arg(long)]
+        json: bool,
+    },
     /// Render sprites from a Pixelsrc file to PNG
     Render {
+        /// Replace a named palette (repeatable FROM=TO)
+        #[arg(long)]
+        palette: Vec<String>,
         /// Input files or directories (.pxl or .jsonl), loaded in argument order
         #[arg(required = true, num_args = 1..)]
         input: Vec<PathBuf>,
@@ -100,8 +115,16 @@ pub enum Commands {
         scale: u8,
 
         /// Output as animated GIF (requires animation in input)
-        #[arg(long)]
+        #[arg(long, conflicts_with_all = ["apng", "webp", "spritesheet"])]
         gif: bool,
+
+        /// Output as lossless animated PNG with full alpha
+        #[arg(long, conflicts_with_all = ["gif", "webp", "spritesheet"])]
+        apng: bool,
+
+        /// Output as lossless animated WebP with full alpha
+        #[arg(long, conflicts_with_all = ["gif", "apng", "spritesheet"])]
+        webp: bool,
 
         /// Output as spritesheet (horizontal strip of all frames)
         #[arg(long)]
@@ -279,6 +302,9 @@ pub enum Commands {
 
     /// Validate pixelsrc files for common mistakes
     Validate {
+        /// Check replacement palettes for every used token (repeatable FROM=TO)
+        #[arg(long)]
+        palette: Vec<String>,
         /// Files to validate (omit if using --stdin)
         #[arg(required_unless_present = "stdin")]
         files: Vec<PathBuf>,
@@ -605,7 +631,9 @@ pub fn run() -> ExitCode {
     let cli = Cli::parse();
 
     match cli.command {
+        Commands::Extract { input, name, json } => extract::run_extract(&input, &name, json),
         Commands::Render {
+            palette,
             input,
             output,
             sprite,
@@ -613,6 +641,8 @@ pub fn run() -> ExitCode {
             strict,
             scale,
             gif,
+            apng,
+            webp,
             spritesheet,
             emoji,
             animation,
@@ -632,6 +662,7 @@ pub fn run() -> ExitCode {
             origin,
             fps,
         } => render::run_render(
+            &palette,
             &input,
             output.as_deref(),
             sprite.as_deref(),
@@ -639,6 +670,8 @@ pub fn run() -> ExitCode {
             strict,
             scale,
             gif,
+            apng,
+            webp,
             spritesheet,
             emoji,
             animation.as_deref(),
@@ -686,8 +719,8 @@ pub fn run() -> ExitCode {
         }
         Commands::Fmt { files, check, stdout } => validate::run_fmt(&files, check, stdout),
         Commands::Prime { brief, section } => info::run_prime(brief, section.as_deref()),
-        Commands::Validate { files, stdin, strict, json } => {
-            validate::run_validate(&files, stdin, strict, json)
+        Commands::Validate { files, stdin, strict, json, palette } => {
+            validate::run_validate(&files, stdin, strict, json, &palette)
         }
         Commands::AgentVerify {
             stdin,
