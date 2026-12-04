@@ -77,3 +77,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.release-plz.outputs.tag }}
         run: bash scripts/dispatch-crates.sh
+
+  packages:
+    name: Dispatch ${{ matrix.workflow }}
+    needs: release-plz
+    if: needs.release-plz.outputs.releases_created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    strategy:
+      fail-fast: false
+      matrix:
+        workflow: [python.yml, wasm.yml]
+    steps:
+      # GITHUB_TOKEN tag pushes do not trigger workflows. Dispatch each publisher
+      # on the tag so it keeps its own trusted-publishing OIDC workflow identity.
+      - name: Dispatch the tagged package release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.release-plz.outputs.tag }}
+          WORKFLOW: ${{ matrix.workflow }}
+        run: gh workflow run "$WORKFLOW" --repo "$GH_REPO" --ref "$RELEASE_TAG"

@@ -45,6 +45,40 @@ class DispatchControls(unittest.TestCase):
                          "scbrown/pixelsrc", "--ref", "main", "-f", "tag=v1.2.3",
                          "-f", "dry_run=false"]])
 
+    def test_python_and_npm_dispatch_use_the_release_tag(self):
+        caller = (ROOT / ".github/workflows/release-plz.yml").read_text()
+        self.assertIn("\n  packages:\n", caller)
+        job = caller.split("\n  packages:\n", 1)[1]
+        for binding in ["needs: release-plz",
+                        "if: needs.release-plz.outputs.releases_created == 'true'",
+                        "actions: write", "fail-fast: false",
+                        "workflow: [python.yml, wasm.yml]",
+                        "GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
+                        "RELEASE_TAG: ${{ needs.release-plz.outputs.tag }}",
+                        "WORKFLOW: ${{ matrix.workflow }}"]:
+            self.assertIn(binding, job)
+        self.assertNotIn("id-token: write", job)
+        command = job.split("        run: ", 1)[1].strip()
+        for workflow in ["python.yml", "wasm.yml"]:
+            callee = (ROOT / ".github/workflows" / workflow).read_text()
+            self.assertIn("workflow_dispatch:", callee)
+            self.assertNotIn("workflow_call:", callee)
+            self.assertIn("if: startsWith(github.ref, 'refs/tags/v')", callee)
+            result = subprocess.run(["bash", "-e", "-c", command],
+                                    env={**self.env, "WORKFLOW": workflow, "GH_REPO": "scbrown/pixelsrc",
+                                         "RELEASE_TAG": "v1.2.3"},
+                                    capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.recorded(), [
+            ["workflow", "run", workflow, "--repo", "scbrown/pixelsrc",
+             "--ref", "v1.2.3"] for workflow in ["python.yml", "wasm.yml"]])
+        result = subprocess.run(["bash", "-e", "-c", command],
+                                env={**self.env, "WORKFLOW": "python.yml", "GH_REPO": "scbrown/pixelsrc",
+                                     "RELEASE_TAG": "v1.2.3", "TEST_EXIT": "7"},
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 7)
+        self.assertEqual(len(self.recorded()), 3)
+
     def test_prerelease_and_build_metadata_are_valid_tags(self):
         for tag in ["v0.3.0-rc.1", "v0.3.0+build.1"]:
             with self.subTest(tag=tag):
