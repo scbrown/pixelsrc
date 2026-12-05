@@ -490,6 +490,8 @@ git push origin main --tags
 
 ### 3. What Happens
 
+After release-plz creates a tag, it explicitly dispatches `python.yml` (PyPI) and `wasm.yml` (npm) on that tag, preserving each publisher's OIDC workflow identity.
+
 **CLI Binaries** (release.yml):
 - Builds binaries for 6 platforms:
   - Linux (x86_64, aarch64)
