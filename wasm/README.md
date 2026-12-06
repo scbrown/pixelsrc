@@ -89,3 +89,21 @@ See the [full documentation](https://github.com/scbrown/pixelsrc) for more detai
 ## License
 
 MIT
+
+## Structured validation and primer
+
+After initialization, `validate_json(source)` returns a JSON **string** using the
+same default validation as `pxl agent-verify`. Parse it to read `valid`,
+`error_count`, `warning_count`, `errors`, and `warnings`. Diagnostics include
+`type`, a matching `code` alias, a 1-based `line`, `message`, and optional
+`context` and `suggestion`. Warnings do not make `valid` false.
+
+```javascript
+import init, { validate_json, prime } from '@stiwi/pixelsrc-wasm';
+await init();
+const report = JSON.parse(validate_json(source));
+const briefPrimer = prime(true);  // Same text as pxl prime --brief
+const fullPrimer = prime(false);  // Same text as pxl prime
+```
+
+The existing `validate(source)` export continues to return an array of strings.

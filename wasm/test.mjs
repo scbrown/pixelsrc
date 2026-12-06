@@ -6,7 +6,7 @@ import { dirname, join } from 'path';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
 // Dynamic import for WASM
-const { default: init, render_to_png, render_to_rgba, render_named_to_rgba, Project, list_sprites, validate } = await import('./pkg/pixelsrc.js');
+const { default: init, render_to_png, render_to_rgba, render_named_to_rgba, Project, list_sprites, validate, validate_json, prime } = await import('./pkg/pixelsrc.js');
 
 // Load WASM file manually for Node.js
 const wasmPath = join(__dirname, 'pkg', 'pixelsrc_bg.wasm');
@@ -56,7 +56,6 @@ const warnResult = render_to_rgba(withWarning);
 assert.ok(warnResult.warnings.length > 0, 'Should have warnings for an unknown region token');
 console.log('✓ Warnings are captured');
 
-console.log('\n✅ All tests passed!');
 
 // Loaded multi-source projects keep parsed registries across named renders.
 const sharedSource = `{type:"palette",name:"p",colors:{x:"#ff0000"}}
@@ -86,3 +85,35 @@ catch(error) { missingInclude=String(error); }
 assert.match(missingInclude ?? '',/not a supplied source file/);
 includedImage.free(); included.free(); reference.free(); project.free();
 console.log('✓ Loaded multi-source Project renders shared named figures and resolves/diagnoses includes');
+
+// Structured diagnostics retain the agent-verify schema and add a code alias.
+const undefinedToken = '\n{"type":"sprite","name":"bad","size":[1,1],"palette":{"red":"#ff0000"},"regions":{"reed":{"points":[[0,0]]}}}';
+const structured = JSON.parse(validate_json(undefinedToken));
+const diagnostic = structured.warnings.find(d => d.code === 'undefined_token');
+assert.ok(diagnostic, 'Undefined token should have a stable diagnostic code');
+assert.equal(diagnostic.type, diagnostic.code);
+assert.equal(diagnostic.line, 2, 'Diagnostic locations use 1-based source lines');
+assert.match(diagnostic.context, /bad/);
+assert.match(diagnostic.message, /reed/);
+assert.match(diagnostic.suggestion, /red/);
+assert.equal(structured.warning_count, structured.warnings.length);
+assert.equal(structured.error_count, structured.errors.length);
+assert.equal(structured.valid, true, 'Warnings remain valid in default mode');
+const malformed = JSON.parse(validate_json(invalid));
+assert.equal(malformed.valid, false);
+assert.equal(malformed.errors[0].code, 'json_syntax');
+assert.equal(malformed.errors[0].line, 1);
+const validReport = JSON.parse(validate_json(minimalSprite));
+assert.equal(validReport.valid, true);
+assert.deepEqual(validReport.errors, []);
+assert.deepEqual(validReport.warnings, []);
+console.log('✓ validate_json returns structured diagnostics with codes and locations');
+for (const brief of [false, true]) {
+  const primer = prime(brief);
+  assert.ok(primer.length > 0);
+  assert.match(primer, /regions/);
+}
+assert.ok(prime(false).length > prime(true).length);
+console.log('✓ prime exports full and brief format primers');
+
+console.log('\n✅ All tests passed!');
