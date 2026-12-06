@@ -103,10 +103,8 @@ pub fn read_template_resource(uri: &str) -> Option<Result<ReadResourceResult, St
         Some(read_palette(name, uri))
     } else if let Some(name) = uri.strip_prefix("pixelsrc://example/") {
         Some(read_example(name, uri))
-    } else if let Some(typ) = uri.strip_prefix("pixelsrc://template/") {
-        Some(read_template(typ, uri))
     } else {
-        None
+        uri.strip_prefix("pixelsrc://template/").map(|typ| read_template(typ, uri))
     }
 }
 

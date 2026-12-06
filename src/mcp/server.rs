@@ -33,6 +33,12 @@ pub struct PixelsrcMcpServer {
     tool_router: ToolRouter<Self>,
 }
 
+impl Default for PixelsrcMcpServer {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[tool_router]
 impl PixelsrcMcpServer {
     pub fn new() -> Self {
