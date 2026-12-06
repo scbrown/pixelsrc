@@ -38,16 +38,16 @@ jobs:
       - name: Clippy
         # Lints are configured in Cargo.toml [lints.clippy] section
         # Note: python feature excluded here (tested in python.yml with maturin)
-        run: cargo clippy --all-targets --features lsp,wasm -- -D warnings
+        run: cargo clippy --all-targets --features lsp,wasm,mcp -- -D warnings
 
       - name: Build
-        run: cargo build --features lsp,wasm
+        run: cargo build --features lsp,wasm,mcp
 
       - name: Run tests
-        run: cargo test --features lsp,wasm --verbose
+        run: cargo test --features lsp,wasm,mcp --verbose
 
       - name: Run demo tests
-        run: cargo test --test demo_tests --features lsp,wasm
+        run: cargo test --test demo_tests --features lsp,wasm,mcp
 
       - name: Check demo coverage
         # Enforce minimum demo coverage threshold (DT-19)
@@ -76,11 +76,11 @@ jobs:
         uses: taiki-e/install-action@cargo-llvm-cov
 
       - name: Build binary (required for CLI tests)
-        run: cargo build --features lsp,wasm
+        run: cargo build --features lsp,wasm,mcp
 
       - name: Generate coverage
         # Note: python feature excluded (tested in python.yml with maturin)
-        run: cargo llvm-cov --features lsp,wasm --lcov --output-path lcov.info
+        run: cargo llvm-cov --features lsp,wasm,mcp --lcov --output-path lcov.info
 
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@v4
