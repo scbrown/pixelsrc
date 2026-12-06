@@ -5,35 +5,49 @@ Render sprites from a Pixelsrc file to PNG, GIF, APNG, animated WebP, or atlas f
 ## Usage
 
 ```
-pxl render [OPTIONS] <INPUT>
+pxl render [OPTIONS] <INPUT>...
 ```
 
 ## Arguments
 
 | Argument | Description |
 |----------|-------------|
-| `<INPUT>` | Input file containing palette and sprite definitions (`.pxl` or `.jsonl`) |
+| `<INPUT>...` | Input files or directories (`.pxl` or `.jsonl`), loaded in argument order |
 
 ## Options
 
+<!-- Options transcribed from `pxl render --help`. -->
+
 | Option | Description |
 |--------|-------------|
-| `-o, --output <OUTPUT>` | Output file or directory (see below) |
+| `--palette <PALETTE>` | Replace a named palette (repeatable FROM=TO) |
+| `-o, --output <OUTPUT>` | Output file or directory (see Output Naming below) |
 | `-s, --sprite <SPRITE>` | Only render the sprite with this name |
 | `-c, --composition <COMPOSITION>` | Only render the composition with this name |
-| `--scale <SCALE>` | Scale output by integer factor (1-16, default: 1) |
-| `--strict` | Treat warnings as errors |
+| `--strict` | Strict mode: treat warnings as errors |
+| `--scale <SCALE>` | Scale output by integer factor (1-128, default: 1) |
 | `--gif` | Output as animated GIF (requires animation in input) |
-| `--apng` | Output as lossless animated PNG with full alpha and millisecond delays |
-| `--webp` | Output as lossless animated WebP with full alpha and millisecond delays |
+| `--apng` | Output as lossless animated PNG with full alpha |
+| `--webp` | Output as lossless animated WebP with full alpha |
 | `--spritesheet` | Output as spritesheet (horizontal strip of all frames) |
 | `--emoji` | Output as emoji art to terminal (for quick preview) |
 | `--animation <ANIMATION>` | Select a specific animation by name |
-| `--format <FORMAT>` | Atlas format (see below) |
-| `--max-size <MAX_SIZE>` | Maximum atlas size (e.g., "512x512") |
-| `--padding <PADDING>` | Padding between sprites in atlas (pixels, default: 0) |
+| `--format <FORMAT>` | Output format: atlas, atlas-aseprite, atlas-godot, atlas-unity, atlas-libgdx |
+| `--max-size <MAX_SIZE>` | Maximum atlas size (e.g., "512x512", "1024x1024") |
+| `--padding <PADDING>` | Padding between sprites in atlas (pixels) [default: 0] |
 | `--power-of-two` | Force power-of-two dimensions for atlas |
-| `--nine-slice <WxH>` | Render nine-slice sprite to target size (e.g., "64x32") |
+| `--nine-slice <NINE_SLICE>` | Render nine-slice sprite to target size (e.g., "64x32") Requires sprite to have nine_slice attribute defined |
+| `--antialias <ANTIALIAS>` | Apply antialiasing: nearest (passthrough), scale2x, hq2x, hq4x, xbr2x, xbr4x, or aa-blur (Gaussian blur with semantic masking) |
+| `--aa-strength <AA_STRENGTH>` | Antialiasing strength 0.0-1.0 (default: 0.5) |
+| `--anchor-mode <ANCHOR_MODE>` | Handle anchors during antialiasing: preserve (default, keep crisp), reduce (25% strength), or normal (full strength) |
+| `--no-semantic-aa` | Disable semantic awareness (apply antialiasing globally without role-based decisions) |
+| `--gradient-shadows` | Enable gradient smoothing for shadow/highlight transitions (DerivesFrom relationships) |
+| `--no-project` | Disable project context detection (skip pxl.toml lookup) |
+| `--frames <FRAMES>` | Bake a particle system to this many frames (PNG per frame, or a GIF with --gif). Selects the particle by --sprite, or bakes all |
+| `--canvas <CANVAS>` | Canvas size for particle baking, "WxH" (default: 32x32) |
+| `--origin <ORIGIN>` | Emitter origin for particle baking, "X,Y" (default: bottom-center) |
+| `--fps <FPS>` | Frames per second for keyframe animations or baked particle GIFs (default: 10) |
+| `-h, --help` | Print help (see a summary with '-h') |
 
 ## Output Naming
 
@@ -41,9 +55,10 @@ If `--output` is omitted:
 - Single sprite: `{input}_{sprite}.png`
 - Multiple sprites: `{input}_{sprite}.png` for each
 
-If `--output` is a file:
-- Single sprite: uses the exact filename
-- Multiple sprites: `{output}_{sprite}.png` for each
+If `--output` is a file, naming counts the sprites and compositions selected for this invocation:
+
+- Single output: uses the exact filename, including when `--sprite` skips compositions in the input
+- Multiple outputs: `{output}_{name}.png` for each sprite or composition
 
 If `--output` ends with `/`:
 - Each sprite is written as `{dir}/{sprite}.png`
@@ -125,8 +140,8 @@ pxl render heart.pxl --scale 4 -o heart_4x.png
 # Scale up 4x (16x16 becomes 64x64)
 pxl render character.pxl --scale 4
 
-# Maximum scale factor is 16
-pxl render character.pxl --scale 16
+# Maximum scale factor is 128
+pxl render character.pxl --scale 128
 ```
 
 ### Animated output

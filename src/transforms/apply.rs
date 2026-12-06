@@ -162,15 +162,174 @@ pub fn apply_image_transform(
                 resolve_token_color(token.as_deref(), palette, image::Rgba([0, 0, 0, 128]))?;
             Ok(apply_shadow(image, *x, *y, color))
         }
-        // Color-based transforms not yet implemented
-        Transform::SelOut { .. }
-        | Transform::Dither { .. }
-        | Transform::DitherGradient { .. }
-        | Transform::Subpixel { .. } => Err(TransformError::InvalidParameter {
-            op: "image_transform".to_string(),
-            message: "color-based transforms require palette context".to_string(),
-        }),
+        Transform::Dither { pattern, tokens, threshold, seed } => {
+            if !threshold.is_finite() || !(0.0..=1.0).contains(threshold) {
+                return Err(TransformError::InvalidParameter {
+                    op: "dither".into(),
+                    message: "threshold must be between 0 and 1".into(),
+                });
+            }
+            let dark = resolve_token_color(Some(&tokens.0), palette, image::Rgba([0; 4]))?;
+            let light = resolve_token_color(Some(&tokens.1), palette, image::Rgba([0; 4]))?;
+            let mut result = image.clone();
+            for (x, y, pixel) in result.enumerate_pixels_mut() {
+                if pixel[3] != 0 {
+                    *pixel = if *threshold == 0.0
+                        || (*threshold < 1.0 && pattern.should_use_light(x, y, *threshold, *seed))
+                    {
+                        light
+                    } else {
+                        dark
+                    };
+                }
+            }
+            Ok(result)
+        }
+        Transform::DitherGradient { direction, from, to, pattern } => {
+            use super::dither::GradientDirection;
+            let start = resolve_token_color(Some(from), palette, image::Rgba([0; 4]))?;
+            let end = resolve_token_color(Some(to), palette, image::Rgba([0; 4]))?;
+            let (w, h) = image.dimensions();
+            let cx = w.saturating_sub(1) as f64 / 2.0;
+            let cy = h.saturating_sub(1) as f64 / 2.0;
+            let radius = cx.hypot(cy);
+            let mut result = image.clone();
+            for (x, y, pixel) in result.enumerate_pixels_mut() {
+                let progress = match direction {
+                    GradientDirection::Horizontal => x as f64 / w.saturating_sub(1).max(1) as f64,
+                    GradientDirection::Vertical => y as f64 / h.saturating_sub(1).max(1) as f64,
+                    GradientDirection::Radial => ((x as f64 - cx).hypot(y as f64 - cy)
+                        / if radius > 0.0 { radius } else { 1.0 })
+                    .min(1.0),
+                };
+                if pixel[3] != 0 {
+                    *pixel = if progress >= 1.0
+                        || (progress > 0.0 && pattern.threshold_at(x, y, 0) < progress)
+                    {
+                        end
+                    } else {
+                        start
+                    };
+                }
+            }
+            Ok(result)
+        }
+        Transform::SelOut { fallback, mapping } => {
+            apply_sel_out(image, fallback.as_deref(), mapping.as_ref(), palette)
+        }
+        Transform::Subpixel { x, y } => apply_subpixel(image, *x, *y),
     }
+}
+
+/// Add a one-pixel selective outline, choosing the first opaque neighbor in row order.
+fn apply_sel_out(
+    image: &RgbaImage,
+    fallback: Option<&str>,
+    mapping: Option<&std::collections::HashMap<String, String>>,
+    palette: Option<&std::collections::HashMap<String, String>>,
+) -> Result<RgbaImage, TransformError> {
+    let mut colors = Vec::new();
+    if let Some(mapping) = mapping {
+        let mut entries: Vec<_> = mapping.iter().filter(|(key, _)| key.as_str() != "*").collect();
+        entries.sort_by_key(|(key, _)| *key);
+        for (fill, outline) in entries {
+            colors.push((
+                resolve_token_color(Some(fill), palette, image::Rgba([0; 4]))?,
+                resolve_token_color(Some(outline), palette, image::Rgba([0; 4]))?,
+            ));
+        }
+    }
+    let fallback = mapping
+        .and_then(|m| m.get("*").map(String::as_str))
+        .or(fallback)
+        .map(|token| resolve_token_color(Some(token), palette, image::Rgba([0; 4])))
+        .transpose()?;
+    let (w, h) = image.dimensions();
+    let mut result = RgbaImage::new(w + 2, h + 2);
+    for y in 0..h + 2 {
+        for x in 0..w + 2 {
+            let sx = x as i64 - 1;
+            let sy = y as i64 - 1;
+            if sx >= 0 && sy >= 0 && sx < w as i64 && sy < h as i64 {
+                let source = *image.get_pixel(sx as u32, sy as u32);
+                if source[3] != 0 {
+                    result.put_pixel(x, y, source);
+                    continue;
+                }
+            }
+            'neighbors: for dy in -1..=1 {
+                for dx in -1..=1 {
+                    let nx = sx + dx;
+                    let ny = sy + dy;
+                    if nx < 0 || ny < 0 || nx >= w as i64 || ny >= h as i64 {
+                        continue;
+                    }
+                    let source = *image.get_pixel(nx as u32, ny as u32);
+                    if source[3] == 0 {
+                        continue;
+                    }
+                    let color = colors
+                        .iter()
+                        .find(|(fill, _)| *fill == source)
+                        .map(|(_, color)| *color)
+                        .or(fallback)
+                        .unwrap_or_else(|| {
+                            image::Rgba([
+                                (source[0] as f64 * 0.7).round() as u8,
+                                (source[1] as f64 * 0.7).round() as u8,
+                                (source[2] as f64 * 0.7).round() as u8,
+                                source[3],
+                            ])
+                        });
+                    result.put_pixel(x, y, color);
+                    break 'neighbors;
+                }
+            }
+        }
+    }
+    Ok(result)
+}
+
+/// Shift within the canvas using bilinear interpolation of premultiplied colors.
+fn apply_subpixel(image: &RgbaImage, dx: f64, dy: f64) -> Result<RgbaImage, TransformError> {
+    if !dx.is_finite()
+        || !dy.is_finite()
+        || !(0.0..=1.0).contains(&dx)
+        || !(0.0..=1.0).contains(&dy)
+    {
+        return Err(TransformError::InvalidParameter {
+            op: "subpixel".into(),
+            message: "offsets must be between 0 and 1".into(),
+        });
+    }
+    let (w, h) = image.dimensions();
+    let mut result = RgbaImage::new(w, h);
+    for (x, y, pixel) in result.enumerate_pixels_mut() {
+        let mut alpha = 0.0;
+        let mut rgb = [0.0; 3];
+        for (ox, wx) in [(0, 1.0 - dx), (1, dx)] {
+            for (oy, wy) in [(0, 1.0 - dy), (1, dy)] {
+                if x < ox || y < oy {
+                    continue;
+                }
+                let source = image.get_pixel(x - ox, y - oy);
+                let weight = wx * wy * source[3] as f64;
+                alpha += weight;
+                for channel in 0..3 {
+                    rgb[channel] += source[channel] as f64 * weight;
+                }
+            }
+        }
+        if alpha > 0.0 {
+            *pixel = image::Rgba([
+                (rgb[0] / alpha).round() as u8,
+                (rgb[1] / alpha).round() as u8,
+                (rgb[2] / alpha).round() as u8,
+                alpha.round() as u8,
+            ]);
+        }
+    }
+    Ok(result)
 }
 
 /// Apply an outline around non-transparent pixels.

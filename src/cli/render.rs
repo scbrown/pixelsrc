@@ -505,7 +505,9 @@ pub fn run_render(
         return ExitCode::from(EXIT_ERROR);
     }
 
-    let is_single_output = sprites.len() == 1 && compositions_by_name.is_empty();
+    let output_count = if render_sprites { sprites.len() } else { 0 }
+        + if render_compositions { compositions_by_name.len() } else { 0 };
+    let is_single_output = output_count == 1;
 
     // Render each sprite
     if render_sprites {
@@ -713,8 +715,7 @@ pub fn run_render(
             }
 
             // Generate output path
-            let is_single = compositions_by_name.len() == 1 && sprites.is_empty();
-            let output_path = generate_output_path(input, comp_name, output, is_single);
+            let output_path = generate_output_path(input, comp_name, output, is_single_output);
 
             // Save PNG
             if let Err(e) = save_png(&image, &output_path) {

@@ -3,7 +3,8 @@
 This is a historical record of gaps encountered while making the skull examples.
 Items 1–7 are fixed in released versions; their original observations and
 workarounds below describe the behavior before those fixes. Existing artwork may
-still retain those workarounds. Item 8 remains open.
+still retain those workarounds. Item 8 is fixed on main after v0.11.2 (not yet
+released).
 
 | Gap | Status | Release notes |
 |-----|--------|---------------|
@@ -14,7 +15,7 @@ still retain those workarounds. Item 8 remains open.
 | 5. Derived sprite palettes | Fixed in v0.4.0 | Omitted palettes inherit from the source |
 | 6. Per-frame duration | Fixed in v0.4.0 | Frame-list animations support per-frame GIF durations |
 | 7. Repeated palette includes | Fixed in v0.4.0 | Includes can be reused across GIF frames |
-| 8. Dither on regions | Open | Repro and workaround retained below |
+| 8. Dither on regions | Fixed on main (unreleased) | Palette-aware transforms landed in [#127](https://github.com/scbrown/pixelsrc/pull/127); historical repro retained below |
 
 See the [changelog](../../CHANGELOG.md) for the release entries.
 
@@ -133,7 +134,7 @@ so the second lookup of the same file is treated as a cycle. The same include
 works through a composition. **Workaround:** `skull_anim.pxl` repeats the
 `bone` palette instead of including it from `skull.pxl`.
 
-## 8. Open: the `dither` transform rejects a regions sprite
+## 8. The `dither` transform rejects a regions sprite (fixed on main; historical repro)
 
 ```json5
 { type: "palette", name: "p", colors: { _: "transparent", a: "#000000", b: "#ffffff" } }
@@ -142,8 +143,9 @@ works through a composition. **Workaround:** `skull_anim.pxl` repeats the
   transform: [{ op: "dither", pattern: "checker", tokens: ["{a}", "{b}"], threshold: 0.5 }] }
 ```
 
-`pxl render -s dith` fails with "color-based transforms require palette
-context". **Workaround:** `skull-256.pxl` builds its dithers from regions: a
+The transform now renders with the resolved sprite palette, including derived
+regions sprites. Previously, `pxl render -s dith` failed with "color-based
+transforms require palette context". **Workaround:** `skull-256.pxl` builds its dithers from regions: a
 hidden `grain` checkerboard region and transition bands with
 `except: ["grain"]`. That workaround needed `except` to resolve in dependency
 order, which `structured::rasterize_regions` now does; before, it read the
