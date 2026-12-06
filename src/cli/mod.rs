@@ -12,6 +12,7 @@ mod import;
 mod info;
 mod install;
 mod mask;
+mod palette_lock;
 pub(crate) mod render;
 pub mod scaffold;
 mod show;
@@ -302,6 +303,9 @@ pub enum Commands {
 
     /// Validate pixelsrc files for common mistakes
     Validate {
+        /// Reject sprite colors outside this named palette (or @builtin)
+        #[arg(long)]
+        palette_lock: Option<String>,
         /// Check replacement palettes for every used token (repeatable FROM=TO)
         #[arg(long)]
         palette: Vec<String>,
@@ -719,8 +723,8 @@ pub fn run() -> ExitCode {
         }
         Commands::Fmt { files, check, stdout } => validate::run_fmt(&files, check, stdout),
         Commands::Prime { brief, section } => info::run_prime(brief, section.as_deref()),
-        Commands::Validate { files, stdin, strict, json, palette } => {
-            validate::run_validate(&files, stdin, strict, json, &palette)
+        Commands::Validate { files, stdin, strict, json, palette, palette_lock } => {
+            validate::run_validate(&files, stdin, strict, json, &palette, palette_lock.as_deref())
         }
         Commands::AgentVerify {
             stdin,
