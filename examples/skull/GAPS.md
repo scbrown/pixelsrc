@@ -120,7 +120,7 @@ so the second lookup of the same file is treated as a cycle. The same include
 works through a composition. **Workaround:** `skull_anim.pxl` repeats the
 `bone` palette instead of including it from `skull.pxl`.
 
-## 8. The `dither` transform rejects a regions sprite
+## 8. The `dither` transform rejects a regions sprite (resolved)
 
 ```json5
 { type: "palette", name: "p", colors: { _: "transparent", a: "#000000", b: "#ffffff" } }
@@ -129,8 +129,9 @@ works through a composition. **Workaround:** `skull_anim.pxl` repeats the
   transform: [{ op: "dither", pattern: "checker", tokens: ["{a}", "{b}"], threshold: 0.5 }] }
 ```
 
-`pxl render -s dith` fails with "color-based transforms require palette
-context". **Workaround:** `skull-256.pxl` builds its dithers from regions: a
+The transform now renders with the resolved sprite palette, including derived
+regions sprites. Previously, `pxl render -s dith` failed with "color-based
+transforms require palette context". **Workaround:** `skull-256.pxl` builds its dithers from regions: a
 hidden `grain` checkerboard region and transition bands with
 `except: ["grain"]`. That workaround needed `except` to resolve in dependency
 order, which `structured::rasterize_regions` now does; before, it read the
