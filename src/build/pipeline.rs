@@ -944,6 +944,10 @@ impl BuildPipeline {
             }
         };
 
+        if outputs.is_empty() || outputs.iter().any(|path| !path.is_file()) {
+            return Err(format!("Export target '{}' did not write its output files", target.id));
+        }
+
         Ok(outputs)
     }
 }

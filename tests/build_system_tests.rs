@@ -774,11 +774,22 @@ fn test_manifest_multiple_targets() {
 
 #[test]
 fn test_full_build_with_exports() {
-    let (temp, ctx) = create_test_context();
+    let (temp, _) = create_test_context();
+    let mut config = default_config();
+    config.atlases.insert("characters".into(), toml::from_str("sources = []").unwrap());
+    let ctx = BuildContext::new(config, temp.path().to_path_buf());
 
     // Create source files
-    create_test_file(temp.path(), "src/pxl/player.pxl", r#"{"name": "player"}"#);
-    create_test_file(temp.path(), "src/pxl/enemy.pxl", r#"{"name": "enemy"}"#);
+    create_test_file(
+        temp.path(),
+        "src/pxl/player.pxl",
+        r##"{"type":"sprite","name":"player","size":[1,1],"palette":{"r":"#FF0000"},"regions":{"r":{"points":[[0,0]],"z":0}}}"##,
+    );
+    create_test_file(
+        temp.path(),
+        "src/pxl/enemy.pxl",
+        r##"{"type":"sprite","name":"enemy","size":[1,1],"palette":{"r":"#FF0000"},"regions":{"r":{"points":[[0,0]],"z":0}}}"##,
+    );
 
     // Create a plan with atlases and exports
     let mut plan = BuildPlan::new();
@@ -818,7 +829,15 @@ fn test_full_build_with_exports() {
     let build = ParallelBuild::new(ctx).with_jobs(2);
     let result = build.run_plan(&plan).unwrap();
 
-    assert!(result.is_success());
+    assert!(result.is_success(), "{result:?}");
+    for output in result.all_outputs() {
+        if output
+            .extension()
+            .is_some_and(|ext| ext == "tres" || ext == "json" || ext == "asset" || ext == "atlas")
+        {
+            assert!(output.is_file(), "missing {}", output.display());
+        }
+    }
     assert_eq!(result.targets.len(), 4);
 }
 
@@ -854,7 +873,11 @@ fn test_incremental_build_workflow() {
 
 #[test]
 fn test_parallel_build_with_complex_dependencies() {
-    let (temp, ctx) = create_test_context();
+    let (temp, _) = create_test_context();
+    let mut config = default_config();
+    config.atlases.insert("characters".into(), toml::from_str("sources = []").unwrap());
+    config.atlases.insert("environment".into(), toml::from_str("sources = []").unwrap());
+    let ctx = BuildContext::new(config, temp.path().to_path_buf());
 
     // Create a complex dependency graph:
     // atlas:characters -> export:godot:characters
@@ -867,12 +890,12 @@ fn test_parallel_build_with_complex_dependencies() {
     // Atlas targets (no dependencies)
     plan.add_target(BuildTarget::atlas(
         "characters".to_string(),
-        vec![create_test_file(temp.path(), "src/pxl/player.pxl", "{}")],
+        vec![create_test_file(temp.path(), "src/pxl/player.pxl", r##"{"type":"sprite","name":"player","size":[1,1],"palette":{"r":"#FF0000"},"regions":{"r":{"points":[[0,0]],"z":0}}}"##)],
         temp.path().join("build/characters.png"),
     ));
     plan.add_target(BuildTarget::atlas(
         "environment".to_string(),
-        vec![create_test_file(temp.path(), "src/pxl/tree.pxl", "{}")],
+        vec![create_test_file(temp.path(), "src/pxl/tree.pxl", r##"{"type":"sprite","name":"tree","size":[1,1],"palette":{"r":"#FF0000"},"regions":{"r":{"points":[[0,0]],"z":0}}}"##)],
         temp.path().join("build/environment.png"),
     ));
 
@@ -934,7 +957,15 @@ fn test_parallel_build_with_complex_dependencies() {
     let build = ParallelBuild::new(ctx).with_jobs(4);
     let result = build.run_plan(&plan).unwrap();
 
-    assert!(result.is_success());
+    assert!(result.is_success(), "{result:?}");
+    for output in result.all_outputs() {
+        if output
+            .extension()
+            .is_some_and(|ext| ext == "tres" || ext == "json" || ext == "asset" || ext == "atlas")
+        {
+            assert!(output.is_file(), "missing {}", output.display());
+        }
+    }
     assert_eq!(result.targets.len(), 7);
 }
 
