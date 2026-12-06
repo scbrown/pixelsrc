@@ -314,6 +314,9 @@ pub struct GodotExportConfig {
     /// Godot resource path prefix
     #[serde(default = "default_godot_resource_path")]
     pub resource_path: String,
+    /// Generate a TileSet target for each atlas when configured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tileset: Option<crate::export::godot_tileset::TileSetOptions>,
     /// Generate AnimationPlayer resources
     #[serde(default = "default_true")]
     pub animation_player: bool,

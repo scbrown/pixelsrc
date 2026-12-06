@@ -773,6 +773,14 @@ impl BuildPipeline {
             return Err("Failed to pack any sprites into atlas".to_string());
         }
 
+        if result.atlases.len() > 1 && self.context.config().exports.godot.tileset.is_some() {
+            return Err(format!(
+                "Godot TileSet export requires a single atlas page, but atlas '{}' produced {} pages. Increase max_size or split the atlas sources.",
+                target.name,
+                result.atlases.len()
+            ));
+        }
+
         // Save atlas images and metadata
         let mut outputs = Vec::new();
         let out_dir = target.output.parent().unwrap_or_else(|| std::path::Path::new("."));
@@ -889,6 +897,18 @@ impl BuildPipeline {
                 exporter
                     .export_godot(&metadata, output_dir, &options)
                     .map_err(|e| format!("Godot export failed: {}", e))?
+            }
+            "tileset" => {
+                let config = &self.context.config().exports.godot;
+                let options = config.tileset.as_ref().ok_or("Missing Godot tileset options")?;
+                crate::export::godot_tileset::export_tileset(
+                    &metadata,
+                    &target.output,
+                    &config.resource_path,
+                    options,
+                )
+                .map_err(|e| format!("Godot TileSet export failed: {}", e))?;
+                vec![target.output.clone()]
             }
             "unity" => {
                 let config = &self.context.config().exports.unity;

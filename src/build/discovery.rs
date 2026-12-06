@@ -205,6 +205,13 @@ fn add_export_targets(plan: &mut BuildPlan, ctx: &BuildContext, atlas_name: &str
         plan.add_target(target);
     }
 
+    if exports.godot.tileset.is_some() {
+        let output = out_dir.join("godot").join(format!("{}_tileset.tres", atlas_name));
+        let target = BuildTarget::export(atlas_name.to_string(), "tileset".to_string(), output)
+            .with_dependency(format!("atlas:{}", atlas_name));
+        plan.add_target(target);
+    }
+
     // Unity export
     if exports.unity.enabled {
         let output = out_dir.join("unity").join(format!("{}.asset", atlas_name));

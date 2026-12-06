@@ -143,6 +143,10 @@ impl IncrementalBuild {
         {
             return Ok(true);
         }
+        // TileSet options and resource paths affect output independently of sprite sources.
+        if target.id.starts_with("export:tileset:") {
+            return Ok(true);
+        }
         if self.force {
             return Ok(true);
         }
