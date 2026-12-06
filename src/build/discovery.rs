@@ -125,13 +125,11 @@ pub fn create_build_plan(ctx: &BuildContext) -> Result<BuildPlan, DiscoveryError
     // Create atlas targets
     for (name, atlas_config) in &ctx.config().atlases {
         let sources = discover_atlas_sources(&src_dir, atlas_config)?;
-        if !sources.is_empty() {
-            let output = out_dir.join(format!("{}.png", name));
-            plan.add_target(BuildTarget::atlas(name.clone(), sources, output));
+        let output = out_dir.join(format!("{}.png", name));
+        plan.add_target(BuildTarget::atlas(name.clone(), sources, output));
 
-            // Add export targets for this atlas
-            add_export_targets(&mut plan, ctx, name);
-        }
+        // Keep empty declared targets so execution reports the missing sprites.
+        add_export_targets(&mut plan, ctx, name);
     }
 
     // Create animation targets
@@ -201,24 +199,27 @@ fn add_export_targets(plan: &mut BuildPlan, ctx: &BuildContext, atlas_name: &str
     // Godot export
     if exports.godot.enabled {
         let output = out_dir.join("godot").join(format!("{}.tres", atlas_name));
-        let target = BuildTarget::export(atlas_name.to_string(), "godot".to_string(), output)
+        let mut target = BuildTarget::export(atlas_name.to_string(), "godot".to_string(), output)
             .with_dependency(format!("atlas:{}", atlas_name));
+        target.sources.push(out_dir.join(format!("{}.json", atlas_name)));
         plan.add_target(target);
     }
 
     // Unity export
     if exports.unity.enabled {
         let output = out_dir.join("unity").join(format!("{}.asset", atlas_name));
-        let target = BuildTarget::export(atlas_name.to_string(), "unity".to_string(), output)
+        let mut target = BuildTarget::export(atlas_name.to_string(), "unity".to_string(), output)
             .with_dependency(format!("atlas:{}", atlas_name));
+        target.sources.push(out_dir.join(format!("{}.json", atlas_name)));
         plan.add_target(target);
     }
 
     // libGDX export
     if exports.libgdx.enabled {
         let output = out_dir.join("libgdx").join(format!("{}.atlas", atlas_name));
-        let target = BuildTarget::export(atlas_name.to_string(), "libgdx".to_string(), output)
+        let mut target = BuildTarget::export(atlas_name.to_string(), "libgdx".to_string(), output)
             .with_dependency(format!("atlas:{}", atlas_name));
+        target.sources.push(out_dir.join(format!("{}.json", atlas_name)));
         plan.add_target(target);
     }
 }

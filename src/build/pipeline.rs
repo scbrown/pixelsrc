@@ -825,7 +825,10 @@ impl BuildPipeline {
     ///
     /// Export targets transform atlas metadata into game engine-specific formats.
     /// The target ID format is "export:{format}:{atlas_name}".
-    fn build_export(&self, target: &BuildTarget) -> Result<Vec<std::path::PathBuf>, String> {
+    pub(crate) fn build_export(
+        &self,
+        target: &BuildTarget,
+    ) -> Result<Vec<std::path::PathBuf>, String> {
         use crate::atlas::AtlasMetadata;
         use crate::export::{
             godot::{GodotExportOptions, GodotExporter},
@@ -920,6 +923,10 @@ impl BuildPipeline {
                 return Err(format!("Unknown export format: {}", format));
             }
         };
+
+        if outputs.is_empty() || outputs.iter().any(|path| !path.is_file()) {
+            return Err(format!("Export target '{}' did not write its output files", target.id));
+        }
 
         Ok(outputs)
     }
