@@ -2,7 +2,7 @@
 
 **Goal:** Enable cross-file references via a module system with project-qualified namespaces, explicit imports, and eventually a library/package system for sharing pixelsrc components across projects.
 
-**Status:** Planning
+**Status:** Complete
 
 **Depends on:** Phase 20 (Build System), Phase 16 (pxl.toml)
 

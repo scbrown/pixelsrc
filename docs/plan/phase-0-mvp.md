@@ -2,7 +2,7 @@
 
 **Goal:** Parse Pixelsrc JSONL files and render sprites to PNG
 
-**Status:** Planning
+**Status:** Complete
 
 ---
 

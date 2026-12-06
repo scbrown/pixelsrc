@@ -58,6 +58,14 @@
 - [build](cli/build.md)
 - [new](cli/new.md)
 - [init](cli/init.md)
+- [install](cli/install.md)
+- [draw](cli/draw.md)
+- [mask](cli/mask.md)
+- [scaffold](cli/scaffold.md)
+- [agent-verify](cli/agent-verify.md)
+- [agent](cli/agent.md)
+- [lsp](cli/lsp.md)
+- [mcp](cli/mcp.md)
 
 # Export Formats
 

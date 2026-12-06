@@ -2,7 +2,7 @@
 
 **Goal:** Ship a native Python package (`pixelsrc`) that exposes the core pixelsrc API — parsing, rendering, validation, registry operations, and PNG import — via PyO3 FFI bindings, published to PyPI with prebuilt wheels.
 
-**Status:** Planning
+**Status:** Complete
 
 **Depends on:** None (additive — no changes to existing Rust code required)
 

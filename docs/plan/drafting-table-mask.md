@@ -2,7 +2,7 @@
 
 **Goal:** Read-only sprite state queries that let agents inspect what exists before modifying. The "eyes" of the Drafting Table.
 
-**Status:** Planning
+**Status:** Complete
 
 **Epic:** TTP-9veg
 

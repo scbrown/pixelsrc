@@ -19,6 +19,8 @@ The `pxl` command-line interface provides tools for working with Pixelsrc files.
 |---------|-------------|
 | [new](new.md) | Create new assets from templates |
 | [init](init.md) | Initialize a new Pixelsrc project |
+| [scaffold](scaffold.md) | Generate skeleton sprites, compositions and palettes |
+| [draw](draw.md) | Modify sprites with coordinate-based operations |
 
 ## Inspection & Debugging
 
@@ -28,6 +30,7 @@ The `pxl` command-line interface provides tools for working with Pixelsrc files.
 | [explain](explain.md) | Explain objects in human-readable format |
 | [diff](diff.md) | Compare sprites semantically |
 | [analyze](analyze.md) | Extract corpus metrics from files |
+| [mask](mask.md) | Query sprite tokens, bounds and coordinates (read-only) |
 
 ## AI Integration
 
@@ -36,6 +39,20 @@ The `pxl` command-line interface provides tools for working with Pixelsrc files.
 | [prime](prime.md) | Print format guide for AI context injection |
 | [prompts](prompts.md) | Show GenAI prompt templates |
 | [suggest](suggest.md) | Suggest fixes for common issues |
+| [agent-verify](agent-verify.md) | Verify content and return JSON with optional color/timing analysis |
+| [agent](agent.md) | Structured diagnostics, completions and position queries |
+| [mcp](mcp.md) | Start the MCP server (requires the optional `mcp` feature) |
+
+## Project Dependencies & Editor Integration
+
+| Command | Description |
+|---------|-------------|
+| [install](install.md) | Fetch and cache external dependencies from `pxl.toml` |
+| [lsp](lsp.md) | Start the language server (requires the default `lsp` feature) |
+
+`lsp` and `mcp` are hidden from top-level help. They use stdio for their
+protocol connections; invoke `pxl lsp --help` or `pxl mcp --help` for usage
+when built with the corresponding feature.
 
 ## Reference Data
 

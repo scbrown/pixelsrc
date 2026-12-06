@@ -7,7 +7,7 @@ title: LSP Support
 
 **Goal:** Enable live validation, grid alignment assistance, and GenAI tooling for Pixelsrc files via Language Server Protocol
 
-**Status:** Not Started
+**Status:** Complete
 
 **Depends on:** Phase 0 (Core CLI), Phase 15 (AI Tools - Validator), Phase 22 (CSS Integration - for Wave 6)
 
