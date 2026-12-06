@@ -21,12 +21,7 @@ fn swaps_reach_variants_and_compositions_and_preserve_default_png() {
             }
             success(run(&args));
             assert_eq!(
-                std::fs::read(if name == "scene" {
-                    out.clone()
-                } else {
-                    dir.path().join(format!("out_{name}.png"))
-                })
-                .unwrap(),
+                std::fs::read(&out).unwrap(),
                 std::fs::read(format!("tests/fixtures/palette_swap/{expected}")).unwrap()
             );
         }
@@ -74,7 +69,7 @@ fn repeated_swaps_are_simultaneous() {
         "site_light=site_dark",
     ]));
     assert_eq!(
-        std::fs::read(dir.path().join("out_tile.png")).unwrap(),
+        std::fs::read(&out).unwrap(),
         std::fs::read("tests/fixtures/palette_swap/light.png").unwrap()
     );
 }

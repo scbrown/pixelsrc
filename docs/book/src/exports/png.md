@@ -29,7 +29,7 @@ pxl render sprite.pxl --sprite hero -o hero.png
 
 ### Scaling
 
-Scale output by integer factors (1-16):
+Scale output by integer factors (1-128):
 
 ```bash
 # 2x scale (each pixel becomes 2x2)
