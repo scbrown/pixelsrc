@@ -1,17 +1,6 @@
-import { readFileSync } from 'fs';
 import assert from 'node:assert/strict';
-import { fileURLToPath } from 'url';
-import { dirname, join } from 'path';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-// Dynamic import for WASM
-const { default: init, render_to_png, render_to_rgba, render_named_to_rgba, Project, list_sprites, validate, validate_json, prime } = await import('./pkg/pixelsrc.js');
-
-// Load WASM file manually for Node.js
-const wasmPath = join(__dirname, 'pkg', 'pixelsrc_bg.wasm');
-const wasmBytes = readFileSync(wasmPath);
-await init({ module_or_path: wasmBytes });
+const { render_to_png, render_to_rgba, render_named_to_rgba, Project, list_sprites, validate, validate_json, prime } = await import('@stiwi/pixelsrc-wasm');
 
 console.log('Running @stiwi/pixelsrc-wasm tests...\n');
 
