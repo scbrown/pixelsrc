@@ -825,7 +825,10 @@ impl BuildPipeline {
     ///
     /// Export targets transform atlas metadata into game engine-specific formats.
     /// The target ID format is "export:{format}:{atlas_name}".
-    fn build_export(&self, target: &BuildTarget) -> Result<Vec<std::path::PathBuf>, String> {
+    pub(crate) fn build_export(
+        &self,
+        target: &BuildTarget,
+    ) -> Result<Vec<std::path::PathBuf>, String> {
         use crate::atlas::AtlasMetadata;
         use crate::export::{
             godot::{GodotExportOptions, GodotExporter},
@@ -886,6 +889,18 @@ impl BuildPipeline {
                 exporter
                     .export_godot(&metadata, output_dir, &options)
                     .map_err(|e| format!("Godot export failed: {}", e))?
+            }
+            "tileset" => {
+                let config = &self.context.config().exports.godot;
+                let options = config.tileset.as_ref().ok_or("Missing Godot tileset options")?;
+                crate::export::godot_tileset::export_tileset(
+                    &metadata,
+                    &target.output,
+                    &config.resource_path,
+                    options,
+                )
+                .map_err(|e| format!("Godot TileSet export failed: {}", e))?;
+                vec![target.output.clone()]
             }
             "unity" => {
                 let config = &self.context.config().exports.unity;

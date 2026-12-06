@@ -23,6 +23,7 @@
 //! ```
 
 pub mod godot;
+pub mod godot_tileset;
 pub mod json;
 pub mod libgdx;
 pub mod unity;

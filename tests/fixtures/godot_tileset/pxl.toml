@@ -1,0 +1,15 @@
+[project]
+name = "terrain"
+src = "."
+out = "build"
+
+[atlases.terrain]
+sources = ["terrain.jsonl"]
+max_size = [64, 32]
+padding = 0
+
+[export.godot]
+resource_path = "res://build"
+
+[export.godot.tileset]
+tile_size = [32, 32]

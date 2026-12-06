@@ -143,6 +143,10 @@ impl IncrementalBuild {
         {
             return Ok(true);
         }
+        // TileSet options and resource paths affect output independently of sprite sources.
+        if target.id.starts_with("export:tileset:") {
+            return Ok(true);
+        }
         if self.force {
             return Ok(true);
         }
@@ -299,7 +303,14 @@ impl IncrementalBuild {
 
     /// Build an atlas target.
     fn build_atlas(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        if self.context.config().atlases.get(&target.name).is_some_and(|a| !a.palette.is_empty()) {
+        if self.context.config().exports.godot.tileset.is_some()
+            || self
+                .context
+                .config()
+                .atlases
+                .get(&target.name)
+                .is_some_and(|a| !a.palette.is_empty())
+        {
             let pipeline = crate::build::BuildPipeline::new(self.context.clone());
             let registry = pipeline.load_project_registry().map_err(|e| e.to_string())?;
             return pipeline.build_atlas(target, registry.as_ref());
@@ -332,6 +343,9 @@ impl IncrementalBuild {
 
     /// Build an export target.
     fn build_export(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
+        if target.id.starts_with("export:tileset:") {
+            return crate::build::BuildPipeline::new(self.context.clone()).build_export(target);
+        }
         Ok(vec![target.output.clone()])
     }
 }
