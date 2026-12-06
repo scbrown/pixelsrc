@@ -282,6 +282,51 @@ pub fn validate(jsonl: &str) -> Vec<String> {
     warnings
 }
 
+/// Validate source with the default semantics and JSON fields of `pxl agent-verify`.
+///
+/// Returns a JSON string with `valid`, counts, `errors`, and `warnings`. Each
+/// diagnostic has a 1-based `line`, `type`, `code` (an alias of `type`), and
+/// `message`, plus optional `context` and `suggestion` fields.
+#[wasm_bindgen]
+pub fn validate_json(source: &str) -> String {
+    let verification = crate::lsp_agent_client::LspAgentClient::new().verify_content(source);
+    let diagnostics = |items: &[crate::lsp_agent_client::Diagnostic]| {
+        items
+            .iter()
+            .map(|diagnostic| {
+                let mut value = serde_json::json!({
+                    "line": diagnostic.line,
+                    "type": diagnostic.issue_type,
+                    "code": diagnostic.issue_type,
+                    "message": diagnostic.message,
+                });
+                if let Some(context) = &diagnostic.context {
+                    value["context"] = serde_json::json!(context);
+                }
+                if let Some(suggestion) = &diagnostic.suggestion {
+                    value["suggestion"] = serde_json::json!(suggestion);
+                }
+                value
+            })
+            .collect::<Vec<_>>()
+    };
+    serde_json::json!({
+        "valid": verification.valid,
+        "error_count": verification.error_count,
+        "warning_count": verification.warning_count,
+        "errors": diagnostics(&verification.errors),
+        "warnings": diagnostics(&verification.warnings),
+    })
+    .to_string()
+}
+
+/// Return the embedded format primer, equivalent to `pxl prime` (`brief = false`)
+/// or `pxl prime --brief` (`brief = true`).
+#[wasm_bindgen]
+pub fn prime(brief: bool) -> String {
+    crate::prime::get_primer(crate::prime::PrimerSection::Full, brief).to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -395,6 +440,32 @@ mod tests {
 {"type": "sprite", "name": "b", "size": [1, 1], "palette": {}, "regions": {}}"#;
         let result = list_sprites(jsonl);
         assert_eq!(result, vec!["a", "b"]);
+    }
+
+    #[test]
+    fn structured_validation_and_primer() {
+        let source = "\n".to_string()
+            + &MINIMAL_DOT.replace("\"x\": {\"points\"", "\"missing\": {\"points\"");
+        let report: serde_json::Value = serde_json::from_str(&validate_json(&source)).unwrap();
+        let diagnostic = report["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|d| d["code"] == "undefined_token")
+            .unwrap();
+        assert_eq!(diagnostic["line"], 2);
+        assert_eq!(diagnostic["type"], diagnostic["code"]);
+        assert_eq!(report["valid"], true);
+        let malformed: serde_json::Value = serde_json::from_str(&validate_json("{")).unwrap();
+        assert_eq!(malformed["valid"], false);
+        assert_eq!(malformed["errors"][0]["code"], "json_syntax");
+        for brief in [false, true] {
+            assert_eq!(
+                prime(brief),
+                crate::prime::get_primer(crate::prime::PrimerSection::Full, brief)
+            );
+            assert!(prime(brief).contains("regions"));
+        }
     }
 
     #[test]
