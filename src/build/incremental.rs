@@ -299,17 +299,9 @@ impl IncrementalBuild {
 
     /// Build an atlas target.
     fn build_atlas(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        if self.context.config().atlases.get(&target.name).is_some_and(|a| !a.palette.is_empty()) {
-            let pipeline = crate::build::BuildPipeline::new(self.context.clone());
-            let registry = pipeline.load_project_registry().map_err(|e| e.to_string())?;
-            return pipeline.build_atlas(target, registry.as_ref());
-        }
-        for source in &target.sources {
-            if !source.exists() {
-                return Err(format!("Source file not found: {}", source.display()));
-            }
-        }
-        Ok(vec![target.output.clone()])
+        let pipeline = crate::build::BuildPipeline::new(self.context.clone());
+        let registry = pipeline.load_project_registry().map_err(|e| e.to_string())?;
+        pipeline.build_atlas(target, registry.as_ref())
     }
 
     /// Build an animation target.
@@ -332,7 +324,7 @@ impl IncrementalBuild {
 
     /// Build an export target.
     fn build_export(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        Ok(vec![target.output.clone()])
+        crate::build::BuildPipeline::new(self.context.clone()).build_export(target)
     }
 }
 
