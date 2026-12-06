@@ -21,6 +21,7 @@ pxl validate [OPTIONS] [FILES]...
 | `--stdin` | Read input from stdin |
 | `--strict` | Treat warnings as errors |
 | `--json` | Output as JSON |
+| `--palette-lock NAME` | Reject colors outside a named palette (or `@builtin`) |
 | `--palette FROM=TO` | Check a named palette replacement; repeat for multiple swaps |
 
 ## Description
@@ -174,3 +175,34 @@ Unknown FROM or TO names fail validation. The replacement must supply every toke
 used by sprites and their variants, including those referenced by compositions.
 Missing tokens are listed by name and cause a nonzero exit, as they do during
 rendering. Unused colors in FROM do not require matching entries in TO.
+
+## Locking sprite colors to a palette
+
+Use a palette lock to keep artwork within a shared color set:
+
+```bash
+pxl validate art.pxl --palette-lock earth
+pxl validate palettes.pxl sprites.pxl --palette-lock earth --json
+pxl validate art.pxl --palette-lock @grayscale
+```
+
+Define the named palette in the input files (or select a built-in with `@`).
+The lock compares resolved RGBA colors, rather than token names or color spelling:
+`#abc` and `#AABBCC` are equivalent. Inline palettes, inherited sprites, and
+variant overrides are checked, including unused entries in their effective palettes.
+CSS variables and palette ramps are resolved before comparison. Fully transparent
+colors are allowed; partially transparent colors must match the lock exactly.
+Palette swaps requested with `--palette FROM=TO` are applied before the lock check.
+
+For example, this sprite passes `--palette-lock earth`:
+
+```jsonl
+{"type":"palette","name":"earth","colors":{"soil":"#aabbcc"}}
+{"type":"sprite","name":"tile","size":[1,1],"palette":{"ink":"#ABC"},"regions":{"ink":{"rect":[0,0,1,1]}}}
+```
+
+Changing `ink` to `#ff0000` fails with a diagnostic naming the sprite, token,
+color, and locked palette. An unknown lock name also fails. These errors produce
+a non-zero exit status without requiring `--strict`, and are included in JSON
+output with `"valid": false`. Supply all palette and sprite definitions as inputs;
+the lock does not load definitions from project imports automatically.

@@ -1,0 +1,2 @@
+{"type":"palette","name":"earth","colors":{"soil":"#aabbcc"}}
+{"type":"sprite","name":"tile","size":[1,1],"palette":{"ink":"#ABC","_":"transparent"},"regions":{"ink":{"rect":[0,0,1,1]}}}

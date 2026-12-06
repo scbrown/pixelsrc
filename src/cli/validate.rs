@@ -171,6 +171,7 @@ pub fn run_validate(
     strict: bool,
     json: bool,
     palette: &[String],
+    palette_lock: Option<&str>,
 ) -> ExitCode {
     use crate::config::loader::find_config_from;
     use std::io::{self, BufRead};
@@ -184,6 +185,7 @@ pub fn run_validate(
     };
     let mut swap_objects = Vec::new();
     let mut validator = Validator::new();
+    let mut stdin_source = String::new();
 
     if stdin {
         // Read from stdin
@@ -192,10 +194,9 @@ pub fn run_validate(
             let line_number = line_idx + 1;
             match line_result {
                 Ok(line) => {
-                    if !options.palette.is_empty() {
-                        swap_objects.extend(
-                            crate::parser::parse_stream(std::io::Cursor::new(&line)).objects,
-                        );
+                    if !options.palette.is_empty() || palette_lock.is_some() {
+                        stdin_source.push_str(&line);
+                        stdin_source.push('\n');
                     }
                     validator.validate_line(line_number, &line);
                 }
@@ -222,7 +223,7 @@ pub fn run_validate(
             }
         }
 
-        if !options.palette.is_empty() {
+        if !options.palette.is_empty() || palette_lock.is_some() {
             for path in files {
                 match std::fs::read_to_string(path) {
                     Ok(text) => swap_objects
@@ -258,7 +259,15 @@ pub fn run_validate(
         }
     }
 
-    if let Err(error) = options.apply(&mut swap_objects) {
+    if stdin && (!options.palette.is_empty() || palette_lock.is_some()) {
+        swap_objects
+            .extend(crate::parser::parse_stream(std::io::Cursor::new(stdin_source)).objects);
+    }
+    let palette_result = options.apply(&mut swap_objects).and_then(|()| match palette_lock {
+        Some(name) => super::palette_lock::check(&swap_objects, name),
+        None => Ok(()),
+    });
+    if let Err(error) = palette_result {
         if json {
             println!("{}", serde_json::json!({"valid": false, "errors": [{"message": error}]}));
         } else {
