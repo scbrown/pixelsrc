@@ -42,7 +42,7 @@ Options:
 
       --size <SIZE>
           Sprite size as WxH (e.g., "16x16", "32x64")
-          
+
           [default: 16x16]
 
       --palette <PALETTE>
@@ -60,7 +60,7 @@ Options:
           Possible values:
           - pxl:   Pixelsrc .pxl format (default)
           - jsonl: JSON Lines format
-          
+
           [default: pxl]
 
   -h, --help
@@ -98,7 +98,7 @@ Options:
           Possible values:
           - pxl:   Pixelsrc .pxl format (default)
           - jsonl: JSON Lines format
-          
+
           [default: pxl]
 
   -h, --help
@@ -126,7 +126,7 @@ Options:
 
       --token-prefix <TOKEN_PREFIX>
           Prefix for auto-generated token names (default: "c")
-          
+
           [default: c]
 
   -o, --output <OUTPUT>
@@ -138,7 +138,7 @@ Options:
           Possible values:
           - pxl:   Pixelsrc .pxl format (default)
           - jsonl: JSON Lines format
-          
+
           [default: pxl]
 
   -h, --help
