@@ -58,3 +58,38 @@ fn build_tileset_target() {
     assert!(!output.status.success(), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("must match tile_size"), "{output:?}");
 }
+
+#[test]
+fn build_tileset_rejects_overflow_atlas() {
+    let temp = tempfile::tempdir().unwrap();
+    let fixture =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/godot_tileset");
+    fs::copy(fixture.join("pxl.toml"), temp.path().join("pxl.toml")).unwrap();
+    fs::copy(fixture.join("overflow.jsonl"), temp.path().join("terrain.jsonl")).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_pxl"))
+        .args(["build", "--force", "--verbose"])
+        .current_dir(temp.path())
+        .output()
+        .unwrap();
+    assert!(!output.status.success(), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stdout)
+            .contains("Godot TileSet export requires a single atlas page"),
+        "{output:?}"
+    );
+    assert!(!temp.path().join("build/godot/terrain_tileset.tres").exists());
+
+    // Increasing the page size makes all three tiles exportable.
+    let config_path = temp.path().join("pxl.toml");
+    let config = fs::read_to_string(&config_path).unwrap().replace("[64, 32]", "[128, 32]");
+    fs::write(&config_path, config).unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_pxl"))
+        .args(["build", "--force"])
+        .current_dir(temp.path())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let resource =
+        fs::read_to_string(temp.path().join("build/godot/terrain_tileset.tres")).unwrap();
+    assert_eq!(resource.matches("/0 = 0").count(), 3);
+}

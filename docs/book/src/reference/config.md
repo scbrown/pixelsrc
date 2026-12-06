@@ -209,8 +209,10 @@ tile_size = [32, 32]
 
 All sprites in these atlases must have the configured tile size and align to
 that grid; use zero atlas padding. Invalid dimensions, overlaps, or out-of-bounds
-frames fail the export. The resource references the atlas PNG under
-`resource_path`, so copy the PNG there in the Godot project. The example assumes
+frames fail the export. TileSet export requires a single atlas page; if packing
+needs multiple pages, the build fails. Increase `max_size` or split the atlas
+sources into separate atlases to fit each on one page. The resource references
+the atlas PNG under `resource_path`, so copy the PNG there in the Godot project. The example assumes
 `build/` is inside the Godot project. Set a Godot 4.3+ TileMapLayer's `tile_set`
 to the generated resource and paint with source ID `0`, atlas grid coordinates,
 and alternative ID `0`. Collision and terrain painting data are not generated.
