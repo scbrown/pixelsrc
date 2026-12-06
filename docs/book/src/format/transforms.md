@@ -339,7 +339,9 @@ Apply dithering patterns for gradients, transparency effects, and texture.
 | `pattern` | Yes | - | Dither pattern name |
 | `tokens` | Yes | - | Two-element array `[dark, light]` |
 | `threshold` | No | 0.5 | Blend threshold (0.0-1.0) |
-| `seed` | No | auto | Random seed for noise pattern |
+| `seed` | No | 0 | Random seed for noise pattern |
+
+Dithering replaces non-transparent source pixels and preserves transparent holes. Threshold 0 selects only the light token; threshold 1 selects only the dark token. Noise defaults to seed 0 for reproducible renders.
 
 ### Built-in Patterns
 
@@ -376,6 +378,8 @@ Create smooth gradients across the sprite:
 | `to` | Yes | - | Ending color token |
 | `pattern` | No | `"ordered-4x4"` | Dither pattern to use |
 
+Gradients run from the first to the last row or column; radial gradients run from the center to the farthest corner. A one-pixel axis uses the starting color. Transparent source pixels remain transparent.
+
 ## Selective Outline (Sel-out)
 
 Selective outline varies the outline color based on the adjacent fill color, creating softer, more natural edges.
@@ -388,13 +392,15 @@ Selective outline varies the outline color based on the adjacent fill color, cre
 }
 ```
 
+The canvas expands by one pixel on every side. Original pixels stay intact. Each new outline pixel uses the first opaque neighbor in top-to-bottom, left-to-right order. Explicit mappings take precedence over `*`, then `fallback`, then automatic darkening. Palette aliases with identical RGBA values use the first mapping key in lexical order.
+
 ### Sel-out Fields
 
 | Field | Required | Default | Description |
 |-------|----------|---------|-------------|
 | `op` | Yes | - | Must be `"sel-out"` |
-| `fallback` | No | `"{_}"` | Default outline color |
-| `auto_darken` | No | 0.3 | Auto-darken factor (0.0-1.0) |
+| `fallback` | No | auto-darken | Outline color for unmapped fills |
+| `auto_darken` | No | 0.3 (fixed) | Configurable factor is **not yet supported**; automatic outlines darken RGB by 30% |
 | `mapping` | No | auto | Explicit fill→outline mapping |
 
 ### Auto-Darken Mode
@@ -402,7 +408,7 @@ Selective outline varies the outline color based on the adjacent fill color, cre
 By default, sel-out automatically darkens each fill color to create its outline:
 
 ```json
-{"op": "sel-out", "auto_darken": 0.3}
+{"op": "sel-out"}
 ```
 
 Skin-colored pixels get a darker skin outline, hair pixels get a darker hair outline, etc.
@@ -538,5 +544,9 @@ The `hero` sprite has automatic selective outlining based on the fill colors.
 ### Professional Outlines
 
 ```json
-{"op": "sel-out", "auto_darken": 0.3}
+{"op": "sel-out"}
 ```
+
+## Subpixel Shift
+
+`{"op":"subpixel","x":0.5,"y":0.25}` shifts right and down by fractional pixels. Offsets must be between 0 and 1. Bilinear interpolation uses premultiplied alpha to preserve edge colors. The canvas size stays fixed; pixels shifted beyond its edge are clipped.

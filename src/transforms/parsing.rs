@@ -273,6 +273,12 @@ fn parse_transform_object(
             Ok(Transform::Shadow { x, y, token })
         }
         "sel-out" | "selout" => {
+            if params.contains_key("auto_darken") {
+                return Err(TransformError::InvalidParameter {
+                    op: "sel-out".into(),
+                    message: "configurable auto_darken is not yet supported".into(),
+                });
+            }
             let fallback = params.get("fallback").and_then(|v| v.as_str()).map(String::from);
             let mapping = params.get("mapping").and_then(|v| {
                 v.as_object().map(|obj| {
