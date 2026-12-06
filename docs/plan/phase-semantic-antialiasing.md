@@ -2,7 +2,7 @@
 
 **Goal:** Optional antialiasing that uses semantic roles/relationships for intelligent smoothing
 
-**Status:** Planning
+**Status:** Complete
 
 **Depends on:** Phase 2.5 (Output Upscaling) complete
 

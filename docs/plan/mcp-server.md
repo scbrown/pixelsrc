@@ -2,7 +2,7 @@
 
 **Goal:** Expose pixelsrc capabilities as MCP (Model Context Protocol) tools so Claude and other AI models can render, validate, explain, and manipulate pixel art directly. Add MCP Resources for context injection and MCP Prompts for guided workflows.
 
-**Status:** Planning
+**Status:** Complete
 
 **Depends on:** Phase 15 (AI Tools), Phase 20 (Build System), Phase 21 (mdbook docs)
 

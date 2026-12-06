@@ -2,7 +2,7 @@
 
 **Goal:** Generate valid skeleton `.pxl` structures from minimal input, eliminating mechanical drudgery for GenAI agents.
 
-**Status:** Planning
+**Status:** Complete
 
 **Epic:** TTP-smmx
 

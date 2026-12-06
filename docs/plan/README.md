@@ -1,6 +1,8 @@
 # Pixelsrc Implementation Plan
 
-This directory contains the phased implementation plan for Pixelsrc.
+This directory contains the phased implementation plan for Pixelsrc. Status banners
+and this index describe the shipped implementation; completed plans retain their
+original design proposals and task breakdowns as implementation history.
 
 ## Overview
 
@@ -35,12 +37,13 @@ This directory contains the phased implementation plan for Pixelsrc.
 | [Python Bindings](./python-bindings.md) | **Python Package** (PyO3 + maturin, PyPI wheels, type stubs) | Complete |
 | [Antialiasing](./phase-semantic-antialiasing.md) | **Semantic Antialiasing** (HQx, xBR, Scale2x, gradient-aware upscaling) | Complete |
 | [crates.io](n/a) | **Cargo Publish** (CI workflow, trusted publisher) | Complete |
-| [DT: Scaffold](./drafting-table-scaffold.md) | **`pxl scaffold`** (generate skeleton .pxl structures) | Planning |
+| [DT: Scaffold](./drafting-table-scaffold.md) | **`pxl scaffold`** (generate skeleton .pxl structures) | Complete |
 | [DT: Draw](./drafting-table-draw.md) | **`pxl draw`** (coordinate-based sprite editing) | Complete |
 | [DT: Mask](./drafting-table-mask.md) | **`pxl mask`** (read-only sprite state queries) | Complete |
-| [Import System](./import-system.md) | **Module System** (cross-file refs, qualified namespaces, library sharing) | Planning |
-| [MCP Server](./mcp-server.md) | **MCP Server** (`pxl mcp`, tools, resources, prompts for AI models) | Planning |
+| [Import System](./import-system.md) | **Module System** (cross-file refs, qualified namespaces, library sharing) | Complete |
+| [MCP Server](./mcp-server.md) | **MCP Server** (`pxl mcp`, tools, resources, prompts for AI models) | Complete |
 | VS Code Extension | **VS Code Extension** (syntax highlighting, LSP client, live preview, color decorators) | Complete |
+| [Nested Compositions](./nested-compositions.md) | **Hierarchical Scenes** (compositions referencing compositions) | Complete |
 
 ### Future Ideas
 
@@ -49,7 +52,6 @@ See [personas](../personas.md) for user context on feature complexity.
 | Idea | Personas | Description |
 |------|----------|-------------|
 | [Semantic Import](./phase-semantic-import.md) | All | Auto-identify visual components during PNG→pxlsrc using embeddings (CLIP/SAM) |
-| [Nested Compositions](./nested-compositions.md) | Game Dev, Pixel Artist+ | Compositions referencing compositions for hierarchical scenes |
 | [Persona Integration](./persona-integration.md) | All | Personas in `pxl prime`, frontmatter tags in docs |
 | ~~VS Code Extension~~ | ~~All~~ | ~~Syntax highlighting + live preview~~ → **Complete** (see `vscode-pixelsrc/`) |
 | Token Efficiency | All | Run-length encoding, row repetition, compression |

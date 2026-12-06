@@ -1,11 +1,24 @@
 # Gaps found while drawing and animating the skull
 
-These are places where the compiler couldn't express what the art needed, or
-where it didn't behave the way the docs describe. Each one has a minimal repro
-and a note on how `skull.pxl` works around it. Checked against `pxl` built from
-this branch.
+This is a historical record of gaps encountered while making the skull examples.
+Items 1–7 are fixed in released versions; their original observations and
+workarounds below describe the behavior before those fixes. Existing artwork may
+still retain those workarounds. Item 8 remains open.
 
-## 1. Region paint order is random unless every region has `z`
+| Gap | Status | Release notes |
+|-----|--------|---------------|
+| 1. Region paint order | Fixed in v0.4.0 | Equal-z regions preserve definition order |
+| 2. Region modifiers | Fixed across v0.3.0–v0.6.0 | Auto-outline in v0.3.0; repeat, spacing, offset-alternate and jitter in v0.5.0; transform, round and x/y limits in v0.6.0 |
+| 3. Concave inside fills | Fixed in v0.4.0 | Bounded fills and coordinate seeds |
+| 4. Composition and GIF transforms | Fixed by v0.3.0; positioned layers in v0.4.0 | Source/layer transforms applied during composition rendering; direct sprite layers supported |
+| 5. Derived sprite palettes | Fixed in v0.4.0 | Omitted palettes inherit from the source |
+| 6. Per-frame duration | Fixed in v0.4.0 | Frame-list animations support per-frame GIF durations |
+| 7. Repeated palette includes | Fixed in v0.4.0 | Includes can be reused across GIF frames |
+| 8. Dither on regions | Open | Repro and workaround retained below |
+
+See the [changelog](../../CHANGELOG.md) for the release entries.
+
+## 1. Region paint order is random unless every region has `z` (fixed; historical repro)
 
 ```json5
 { type: "palette", name: "p", colors: { _: "transparent", a: "#ff0000", b: "#0000ff", c: "#00ff00", d: "#ffff00" } }
@@ -25,7 +38,7 @@ every region in `skull.pxl` has an explicit, unique `z`. The fix is probably an
 `IndexMap` for `regions`, which would also make `fill`/`except` dependency
 order match the source.
 
-## 2. `auto-outline` (and several other region modifiers) does nothing
+## 2. `auto-outline` (and several other region modifiers) does nothing (fixed; historical repro)
 
 ```json5
 { type: "palette", name: "p", colors: { _: "transparent", body: "#e6dccd", outline: "#000000" } }
@@ -42,7 +55,7 @@ order match the source.
 without a warning. **Workaround:** the outline is drawn explicitly as a closed
 polyline. The teeth are listed one by one instead of using `repeat`.
 
-## 3. `fill: "inside(X)"` can flood the outside of a concave shape
+## 3. `fill: "inside(X)"` can flood the outside of a concave shape (fixed; historical repro)
 
 ```json5
 { type: "palette", name: "p", colors: { _: "transparent", bone: "#e6dccd", outline: "#000000" } }
@@ -63,7 +76,7 @@ so it can run before its boundary exists and fill the whole canvas.
 mandible is concave, so its interior is a `path` polygon with the same vertices
 as its outline. Every `fill` is top-level.
 
-## 4. Compositions can't offset a layer
+## 4. Compositions can't offset a layer (fixed; historical repro)
 
 ```json5
 { type: "palette", name: "p", colors: { _: "transparent", x: "#ff0000" } }
@@ -88,14 +101,14 @@ GIF frames have the same problem. With `frames: ["dot", "dot_moved"]`,
 head float needs the whole skull at two heights, so every sprite exists twice
 (`*_rest` and `*_up`) with its coordinates written out.
 
-## 5. Derived sprites still need `palette`
+## 5. Derived sprites still need `palette` (fixed; historical repro)
 
 The docs example `{ type: "sprite", name: "hero_outlined", source: "hero",
 transform: [...] }` fails with `missing field 'palette'`. In `skull.pxl`,
 the composition after that line then wasn't found either. **Workaround:** not needed after gap 4, but any
 `source:` sprite has to repeat `palette`.
 
-## 6. No per-frame duration in a frame-list animation
+## 6. No per-frame duration in a frame-list animation (fixed; historical repro)
 
 A `frames: [...]` animation has one `duration` that applies to every frame.
 `gif.rs::render_gif` takes a single `duration_ms`, and there's no per-frame
@@ -104,7 +117,7 @@ holds need uneven frame lengths. **Workaround:** a hold is the same
 composition repeated (`skull_talking` repeats `skull` for its pauses). Nothing
 is lost in the GIF, but the frame lists get long.
 
-## 7. A palette `@include` breaks when a sprite is used directly as a GIF frame
+## 7. A palette `@include` breaks when a sprite is used directly as a GIF frame (fixed; historical repro)
 
 ```json5
 // base.pxl
@@ -120,7 +133,7 @@ so the second lookup of the same file is treated as a cycle. The same include
 works through a composition. **Workaround:** `skull_anim.pxl` repeats the
 `bone` palette instead of including it from `skull.pxl`.
 
-## 8. The `dither` transform rejects a regions sprite
+## 8. Open: the `dither` transform rejects a regions sprite
 
 ```json5
 { type: "palette", name: "p", colors: { _: "transparent", a: "#000000", b: "#ffffff" } }

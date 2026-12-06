@@ -2,7 +2,10 @@
 
 **Goal:** Allow compositions to reference other compositions in their sprite maps, enabling hierarchical scene building.
 
-**Status:** Complete (NC-5 in progress)
+**Status:** Complete
+
+The renderer, CLI and WASM entry points support nested compositions. The design
+and task breakdown below are retained as implementation history.
 
 **Depends on:** Phase 12 (Composition Tiling) complete
 
@@ -11,7 +14,7 @@
 - NC-2: TTP-ic6c (closed)
 - NC-3: TTP-4dfv (closed)
 - NC-4: TTP-g624 (closed)
-- NC-5: TTP-6wng (in_progress)
+- NC-5: CLI and WASM integration complete (released by v0.3.2)
 - NC-6: TTP-jvoe (closed)
 
 ---
