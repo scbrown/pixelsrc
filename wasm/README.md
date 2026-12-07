@@ -45,19 +45,31 @@ console.log('Sprites:', sprites);
 
 ```javascript
 import { readFileSync, writeFileSync } from 'fs';
-import init, { render_to_png } from '@stiwi/pixelsrc-wasm';
-
-await init();
+import { render_to_png } from '@stiwi/pixelsrc-wasm';
 
 const jsonl = readFileSync('sprite.jsonl', 'utf8');
 const pngBytes = render_to_png(jsonl);
 writeFileSync('sprite.png', pngBytes);
 ```
 
+Node.js 18+ selects an automatically initialized entry when importing the package.
+No WASM file loading or explicit initialization is needed. Browser imports keep
+the explicit `await init()` initialization shown above.
+
+## Building and testing
+
+Run `npm run build` in `wasm/` with wasm-pack installed. This builds the browser
+module used by both entries and syncs the npm version from Cargo.toml.
+`npm run build:nodejs` is an alias for the same dual-environment package.
+Run `npm test` for the API checks and `npm run test:package` to pack, install in
+a clean directory, import by package name, and render through the installed API.
+CI checks the packed version against Cargo before publishing the tested artifact.
+
 ## API
 
 ### `init(): Promise<void>`
-Initialize the WASM module. Must be called before any other function.
+Initialize the WASM module. Required before other functions in browsers; Node.js
+initializes automatically on import.
 
 ### `render_to_png(jsonl: string, spriteName?: string): Uint8Array`
 Render JSONL input to PNG bytes. Optionally specify which sprite to render.

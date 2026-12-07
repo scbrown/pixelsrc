@@ -68,6 +68,13 @@ jobs:
       - name: Install wasm-pack
         run: cargo install wasm-pack
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync package version
+        run: node wasm/sync-version.mjs
+
       - name: Build WASM
         run: |
           wasm-pack build --target web -- --no-default-features --features wasm
@@ -81,12 +88,15 @@ jobs:
         run: |
           cd wasm
           npm test
+          npm run test:package
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: wasm-pkg
-          path: wasm/pkg/
+          path: |
+            wasm/pkg/
+            wasm/package.json
 
   publish:
     needs: build
@@ -98,7 +108,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: wasm-pkg
-          path: wasm/pkg/
+          path: wasm/
 
       - uses: actions/setup-node@v4
         with:
@@ -108,12 +118,8 @@ jobs:
       - name: Update npm for OIDC support
         run: npm install -g npm@latest
 
-      - name: Sync version from Cargo.toml
-        run: |
-          VERSION=$(grep '^version' Cargo.toml | head -1 | sed 's/.*"\(.*\)".*/\1/')
-          echo "Syncing npm package version to $VERSION"
-          cd wasm
-          npm version $VERSION --no-git-tag-version --allow-same-version
+      - name: Check package version
+        run: node wasm/sync-version.mjs --check
 
       - name: Publish to npm
         run: |
