@@ -40,6 +40,7 @@ fn build_atlas_metadata(jsonl: &str) -> AtlasMetadata {
                         h,
                         origin,
                         boxes: None,
+                        points: None,
                     },
                 );
                 frame_index += 1;
@@ -51,6 +52,7 @@ fn build_atlas_metadata(jsonl: &str) -> AtlasMetadata {
                         frames: a.frames.clone(),
                         fps: 1000 / a.duration_ms().max(1), // Convert ms/frame to fps
                         tags: None,
+                        points: None,
                     },
                 );
             }

@@ -1768,6 +1768,9 @@ fn run_atlas_render(
         // Render sprite
         let (image, render_warnings) = render_sprite(sprite, &resolved.colors);
 
+        // Canvas size before scaling, for checking attachment points
+        let canvas = (image.width(), image.height());
+
         // Apply scaling if requested
         let image = scale_image(image, scale);
 
@@ -1797,8 +1800,15 @@ fn run_atlas_render(
         } else {
             (None, None)
         };
+        let points = match sprite_points_checked(sprite, canvas, scale) {
+            Ok(points) => points,
+            Err(message) => {
+                eprintln!("Error: sprite '{}': {}", sprite.name, message);
+                return ExitCode::from(EXIT_ERROR);
+            }
+        };
 
-        sprite_inputs.push(SpriteInput { name: sprite.name.clone(), image, origin, boxes });
+        sprite_inputs.push(SpriteInput { name: sprite.name.clone(), image, origin, boxes, points });
     }
 
     if sprite_inputs.is_empty() {
@@ -1835,6 +1845,20 @@ fn run_atlas_render(
         for anim in animations.values() {
             let fps = 1000 / anim.duration_ms().max(1);
             add_animation_to_atlas(&mut metadata, &anim.name, &anim.frames, fps);
+            let points = crate::atlas::resolve_animation_points(
+                &anim.frames,
+                anim.frame_metadata.as_deref(),
+                |frame| {
+                    sprites
+                        .get(frame)
+                        .and_then(|s| s.metadata.as_ref())
+                        .and_then(|m| m.points.as_ref())
+                },
+            )
+            .map(|points| scale_point_tracks(points, scale));
+            if let Some(entry) = metadata.animations.get_mut(&anim.name) {
+                entry.points = points;
+            }
         }
 
         // Determine file paths
@@ -1988,4 +2012,43 @@ fn generate_libgdx_atlas(metadata: &crate::atlas::AtlasMetadata) -> String {
     }
 
     lines.join("\n")
+}
+
+/// Check a sprite's attachment points against its canvas and scale them.
+fn sprite_points_checked(
+    sprite: &crate::models::Sprite,
+    canvas: (u32, u32),
+    scale: u8,
+) -> Result<Option<std::collections::BTreeMap<String, [i32; 2]>>, String> {
+    let Some(points) = sprite.metadata.as_ref().and_then(|m| m.points.as_ref()) else {
+        return Ok(None);
+    };
+    let (w, h) = (canvas.0 as i32, canvas.1 as i32);
+    for (name, [x, y]) in points {
+        if name.is_empty() {
+            return Err("attachment point names must not be empty".to_string());
+        }
+        if *x < 0 || *y < 0 || *x >= w || *y >= h {
+            return Err(format!(
+                "attachment point '{}' at [{}, {}] is outside the {}x{} canvas",
+                name, x, y, w, h
+            ));
+        }
+    }
+    let s = i32::from(scale.max(1));
+    Ok(Some(points.iter().map(|(name, [x, y])| (name.clone(), [x * s, y * s])).collect()))
+}
+
+/// Scale resolved per-frame attachment point tracks.
+fn scale_point_tracks(
+    tracks: std::collections::BTreeMap<String, Vec<Option<[i32; 2]>>>,
+    scale: u8,
+) -> std::collections::BTreeMap<String, Vec<Option<[i32; 2]>>> {
+    let s = i32::from(scale.max(1));
+    tracks
+        .into_iter()
+        .map(|(name, frames)| {
+            (name, frames.into_iter().map(|p| p.map(|[x, y]| [x * s, y * s])).collect())
+        })
+        .collect()
 }

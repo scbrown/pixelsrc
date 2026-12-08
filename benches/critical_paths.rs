@@ -150,6 +150,7 @@ fn make_sprite_inputs(count: usize, size: u32) -> Vec<SpriteInput> {
             image: RgbaImage::from_pixel(size, size, colors[i % 4]),
             origin: None,
             boxes: None,
+            points: None,
         })
         .collect()
 }
@@ -370,6 +371,7 @@ fn bench_atlas(c: &mut Criterion) {
                 image: RgbaImage::from_pixel(size, size, Rgba([255, 0, 0, 255])),
                 origin: None,
                 boxes: None,
+                points: None,
             }
         })
         .collect();

@@ -1,7 +1,7 @@
 //! Sprite-related types.
 
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use super::palette::PaletteRef;
 use super::region::RegionDef;
@@ -57,6 +57,10 @@ pub struct SpriteMetadata {
     /// Where the next segment attaches to this sprite `[x, y]`
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub attach_out: Option<[i32; 2]>,
+    /// Named attachment points `{name: [x, y]}` (for example `head`, `neck`) where
+    /// accessories are placed. Coordinates are canvas pixels from the top-left.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub points: Option<BTreeMap<String, [i32; 2]>>,
 }
 
 /// Per-frame metadata for animations.
@@ -68,6 +72,10 @@ pub struct FrameMetadata {
     /// Use `null` value to disable a box for this frame
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub boxes: Option<HashMap<String, Option<CollisionBox>>>,
+    /// Per-frame attachment point overrides. A value replaces the frame sprite's
+    /// point for this frame; `null` hides the point on this frame.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub points: Option<BTreeMap<String, Option<[i32; 2]>>>,
 }
 
 /// A frame tag for game engine integration - identifies named ranges of frames.

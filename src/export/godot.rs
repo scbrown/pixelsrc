@@ -474,15 +474,39 @@ mod tests {
             frames: HashMap::from([
                 (
                     "player_idle".to_string(),
-                    AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 0,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "player_walk_1".to_string(),
-                    AtlasFrame { x: 32, y: 0, w: 32, h: 32, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 32,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "player_walk_2".to_string(),
-                    AtlasFrame { x: 64, y: 0, w: 32, h: 32, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 64,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
             ]),
             animations: HashMap::from([(
@@ -491,6 +515,7 @@ mod tests {
                     frames: vec!["player_walk_1".to_string(), "player_walk_2".to_string()],
                     fps: 10,
                     tags: None,
+                    points: None,
                 },
             )]),
         }
@@ -597,7 +622,7 @@ mod tests {
             size: [64, 64],
             frames: HashMap::from([(
                 "icon".to_string(),
-                AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None },
+                AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None, points: None },
             )]),
             animations: HashMap::new(),
         };
@@ -704,11 +729,27 @@ mod tests {
             frames: HashMap::from([
                 (
                     "frame1".to_string(),
-                    AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 0,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "frame2".to_string(),
-                    AtlasFrame { x: 32, y: 0, w: 32, h: 32, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 32,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
             ]),
             animations: HashMap::from([(
@@ -717,6 +758,7 @@ mod tests {
                     frames: vec!["frame1".to_string(), "frame2".to_string()],
                     fps: 10, // 10 fps = 0.2 seconds for 2 frames
                     tags: None,
+                    points: None,
                 },
             )]),
         };
@@ -781,19 +823,51 @@ mod tests {
             frames: HashMap::from([
                 (
                     "idle_1".to_string(),
-                    AtlasFrame { x: 0, y: 0, w: 16, h: 16, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 0,
+                        y: 0,
+                        w: 16,
+                        h: 16,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "idle_2".to_string(),
-                    AtlasFrame { x: 16, y: 0, w: 16, h: 16, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 16,
+                        y: 0,
+                        w: 16,
+                        h: 16,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "walk_1".to_string(),
-                    AtlasFrame { x: 32, y: 0, w: 16, h: 16, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 32,
+                        y: 0,
+                        w: 16,
+                        h: 16,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "walk_2".to_string(),
-                    AtlasFrame { x: 48, y: 0, w: 16, h: 16, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 48,
+                        y: 0,
+                        w: 16,
+                        h: 16,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
             ]),
             animations: HashMap::from([
@@ -803,6 +877,7 @@ mod tests {
                         frames: vec!["idle_1".to_string(), "idle_2".to_string()],
                         fps: 5,
                         tags: None,
+                        points: None,
                     },
                 ),
                 (
@@ -811,6 +886,7 @@ mod tests {
                         frames: vec!["walk_1".to_string(), "walk_2".to_string()],
                         fps: 10,
                         tags: None,
+                        points: None,
                     },
                 ),
             ]),

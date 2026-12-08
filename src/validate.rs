@@ -850,6 +850,26 @@ impl Validator {
         // Track as a local name
         self.local_names.insert(name.to_string());
 
+        if let (Some(points), Some([w, h])) =
+            (sprite.metadata.as_ref().and_then(|m| m.points.as_ref()), sprite.size)
+        {
+            for (point, [x, y]) in points {
+                if *x < 0 || *y < 0 || *x >= w as i32 || *y >= h as i32 {
+                    self.issues.push(
+                        ValidationIssue::warning(
+                            line_number,
+                            IssueType::OutOfCanvas,
+                            format!(
+                                "Attachment point {} at [{}, {}] is outside the {}x{} canvas",
+                                point, x, y, w, h
+                            ),
+                        )
+                        .with_context(format!("sprite \"{}\"", name)),
+                    );
+                }
+            }
+        }
+
         // Mark import as used if palette reference matches an imported name
         if let PaletteRef::Named(ref palette_name) = sprite.palette {
             self.mark_import_used(palette_name);

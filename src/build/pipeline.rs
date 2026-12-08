@@ -753,7 +753,19 @@ impl BuildPipeline {
                     })
                 });
 
-                Ok(SpriteInput { name: task.qualified_name, image: final_image, origin, boxes })
+                let points =
+                    task.sprite.metadata.as_ref().and_then(|m| m.points.as_ref()).map(|p| {
+                        let s = scale.max(1) as i32;
+                        p.iter().map(|(name, [x, y])| (name.clone(), [x * s, y * s])).collect()
+                    });
+
+                Ok(SpriteInput {
+                    name: task.qualified_name,
+                    image: final_image,
+                    origin,
+                    boxes,
+                    points,
+                })
             })
             .collect();
 

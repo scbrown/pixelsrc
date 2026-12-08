@@ -89,6 +89,12 @@ The default JSON format includes all metadata for custom integration:
 Sprites with `metadata` in the source file include:
 - `origin` - Pivot point `[x, y]`
 - `boxes` - Collision boxes (hit, hurt, collide, trigger)
+- `points` - Named attachment points `{name: [x, y]}`, scaled with `--scale`
+
+Animations whose frames define points also get a `points` track per name, one
+entry per frame (`null` where the point is hidden or undefined). Projects built
+with `pxl build` carry frame `points` in their atlases; animation tracks come from
+`pxl render --format atlas`.
 
 ```json5
 {

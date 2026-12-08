@@ -1000,23 +1000,63 @@ mod export_tests {
             frames: HashMap::from([
                 (
                     "idle_1".to_string(),
-                    AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: Some([16, 32]), boxes: None },
+                    AtlasFrame {
+                        x: 0,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: Some([16, 32]),
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "idle_2".to_string(),
-                    AtlasFrame { x: 32, y: 0, w: 32, h: 32, origin: Some([16, 32]), boxes: None },
+                    AtlasFrame {
+                        x: 32,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: Some([16, 32]),
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "walk_1".to_string(),
-                    AtlasFrame { x: 64, y: 0, w: 32, h: 32, origin: Some([16, 32]), boxes: None },
+                    AtlasFrame {
+                        x: 64,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: Some([16, 32]),
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "walk_2".to_string(),
-                    AtlasFrame { x: 96, y: 0, w: 32, h: 32, origin: Some([16, 32]), boxes: None },
+                    AtlasFrame {
+                        x: 96,
+                        y: 0,
+                        w: 32,
+                        h: 32,
+                        origin: Some([16, 32]),
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "jump".to_string(),
-                    AtlasFrame { x: 0, y: 32, w: 32, h: 48, origin: Some([16, 48]), boxes: None },
+                    AtlasFrame {
+                        x: 0,
+                        y: 32,
+                        w: 32,
+                        h: 48,
+                        origin: Some([16, 48]),
+                        boxes: None,
+                        points: None,
+                    },
                 ),
             ]),
             animations: HashMap::from([
@@ -1026,6 +1066,7 @@ mod export_tests {
                         frames: vec!["idle_1".to_string(), "idle_2".to_string()],
                         fps: 8,
                         tags: None,
+                        points: None,
                     },
                 ),
                 (
@@ -1034,6 +1075,7 @@ mod export_tests {
                         frames: vec!["walk_1".to_string(), "walk_2".to_string()],
                         fps: 12,
                         tags: None,
+                        points: None,
                     },
                 ),
             ]),
@@ -1109,7 +1151,7 @@ mod export_tests {
             size: [64, 64],
             frames: HashMap::from([(
                 "icon".to_string(),
-                AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None },
+                AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None, points: None },
             )]),
             animations: HashMap::new(),
         };
@@ -1170,7 +1212,7 @@ mod export_tests {
             size: [128, 128],
             frames: HashMap::from([(
                 "sprite".to_string(),
-                AtlasFrame { x: 10, y: 20, w: 32, h: 32, origin: None, boxes: None },
+                AtlasFrame { x: 10, y: 20, w: 32, h: 32, origin: None, boxes: None, points: None },
             )]),
             animations: HashMap::new(),
         };
@@ -1201,6 +1243,7 @@ mod export_tests {
                     h: 32,
                     origin: Some([16, 32]), // Bottom center
                     boxes: None,
+                    points: None,
                 },
             )]),
             animations: HashMap::new(),
@@ -1349,6 +1392,7 @@ mod export_tests {
                     h: 32,
                     origin: Some([16, 16]), // Center origin
                     boxes: None,
+                    points: None,
                 },
             )]),
             animations: HashMap::new(),
@@ -1370,7 +1414,7 @@ mod export_tests {
             size: [64, 64],
             frames: HashMap::from([(
                 "icon".to_string(),
-                AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None },
+                AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None, points: None },
             )]),
             animations: HashMap::new(),
         };
@@ -1409,6 +1453,7 @@ mod export_tests {
                     h: 32,
                     origin: None,
                     boxes: None,
+                    points: None,
                 },
             );
         }
