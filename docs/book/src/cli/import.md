@@ -1,6 +1,6 @@
 # import
 
-Import a PNG or SVG image and convert it to Pixelsrc format.
+Import a PNG, SVG or Aseprite image and convert it to Pixelsrc format.
 
 ## Usage
 
@@ -12,7 +12,7 @@ pxl import [OPTIONS] <INPUT>
 
 | Argument | Description |
 |----------|-------------|
-| `<INPUT>` | Input PNG or SVG file to convert |
+| `<INPUT>` | Input PNG, SVG or Aseprite (`.aseprite`/`.ase`) file to convert |
 
 ## Options
 
@@ -159,3 +159,36 @@ reason`. Gradients, text, filters, masks, clipPath, use, image, CSS stylesheets,
 unknown tags, unsupported transforms and unsupported numeric units are skipped.
 Elements using filters, masks or clipping are skipped with a diagnostic. Import
 continues for the remaining geometry. External resources are never loaded.
+
+## Aseprite input
+
+```bash
+pxl import newt.aseprite -o newt.pxl
+```
+
+Aseprite files are detected by extension (`.aseprite`, `.ase`) or by their header.
+Output defaults to `newt.pxl`. The visible layers of each frame are flattened, and
+the frames share one palette, quantized like PNG input to at most `--max-colors`:
+
+- A single-frame file becomes one sprite named after the file (or `--name`).
+- A file with several frames becomes sprites `newt_0`, `newt_1`, ..., an animation
+  `newt` over all frames with their Aseprite durations, and one animation
+  `newt_<tag>` for each tag. Reverse and ping-pong tags are expanded into their
+  frame order.
+
+RGBA, grayscale and indexed color modes are supported, along with compressed,
+raw and linked cels, layer and cel opacity, cel z-index, hidden layers and hidden
+groups. A visible feature that cannot be flattened faithfully is refused with a
+message naming the layer, rather than imported with different pixels:
+
+| Refused | What to do |
+|---------|------------|
+| Tilemap layers | Convert the layer to a normal layer, or hide it |
+| Blend modes other than normal | Merge the layer down, or set it to normal |
+| A group with its own opacity or blend mode | Set the group to normal at 100% |
+
+Files are limited to a 4096x4096 canvas, 4096 frames and 64 Mi decoded pixels
+in total (width x height x frames).
+
+`--analyze`, `--hints` and `--size` do not apply to Aseprite input and are ignored
+with a warning.
