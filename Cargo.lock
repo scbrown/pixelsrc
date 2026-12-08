@@ -1596,6 +1596,7 @@ dependencies = [
  "json5",
  "kurbo",
  "lightningcss",
+ "miniz_oxide",
  "notify",
  "notify-debouncer-mini",
  "png",

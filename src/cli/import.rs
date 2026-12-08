@@ -63,6 +63,36 @@ pub fn run_import(
         };
     }
 
+    if crate::import::aseprite::is_aseprite(input, &bytes) {
+        if analyze || hints || size.is_some() {
+            eprintln!("Warning: --analyze, --hints and --size do not apply to Aseprite files and are ignored");
+        }
+        let result = (|| {
+            let result = crate::import::aseprite::import_aseprite(&bytes, &name, max_colors)?;
+            let destination =
+                output.map(PathBuf::from).unwrap_or_else(|| input.with_extension("pxl"));
+            std::fs::write(&destination, &result.jsonl)
+                .map_err(|e| format!("Failed to write '{}': {}", destination.display(), e))?;
+            println!(
+                "Imported: {} ({}x{}, {} frame{}, {} colors)",
+                destination.display(),
+                result.width,
+                result.height,
+                result.frames,
+                if result.frames == 1 { "" } else { "s" },
+                result.colors
+            );
+            Ok::<_, String>(())
+        })();
+        return match result {
+            Ok(()) => ExitCode::from(EXIT_SUCCESS),
+            Err(error) => {
+                eprintln!("Error: {error}");
+                ExitCode::from(EXIT_ERROR)
+            }
+        };
+    }
+
     // Import the PNG with analysis options
     let options = crate::import::ImportOptions {
         analyze,

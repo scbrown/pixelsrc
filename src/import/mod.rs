@@ -7,6 +7,7 @@
 //! - Detect shapes, symmetry, roles, and relationships when analysis is enabled
 
 mod analysis;
+pub mod aseprite;
 mod color_quantization;
 mod detection;
 mod structured_regions;

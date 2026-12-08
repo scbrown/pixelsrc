@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Write the Aseprite import fixtures in this directory (standard library only).
+
+The art is made here, pixel by pixel, so no third-party work is committed.
+Each fixture comes with the expected flattened frames as PNG files, computed
+independently of the importer, for the import tests to compare against.
+
+    python3 tests/fixtures/aseprite/make_fixtures.py
+"""
+import os
+import struct
+import zlib
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+CLEAR = (0, 0, 0, 0)
+GREEN = (58, 107, 53, 255)
+DARK = (31, 61, 29, 255)
+WHITE = (240, 240, 232, 255)
+RED = (220, 40, 40, 255)
+
+
+def string(text):
+    data = text.encode("utf-8")
+    return struct.pack("<H", len(data)) + data
+
+
+def chunk(kind, data):
+    return struct.pack("<IH", len(data) + 6, kind) + data
+
+
+def layer(name, flags=1, kind=0, child_level=0, blend=0, opacity=255):
+    data = struct.pack("<HHHHHHB3x", flags, kind, child_level, 0, 0, blend, opacity) + string(name)
+    if kind == 2:
+        data += struct.pack("<I", 0)
+    return chunk(0x2004, data)
+
+
+def cel_image(layer_index, x, y, w, h, pixels, bpp, opacity=255, compressed=True):
+    raw = b"".join(pixels_bytes(p, bpp) for p in pixels)
+    head = struct.pack("<HhhBHh5x", layer_index, x, y, opacity, 2 if compressed else 0, 0)
+    body = struct.pack("<HH", w, h) + (zlib.compress(raw) if compressed else raw)
+    return chunk(0x2005, head + body)
+
+
+def cel_linked(layer_index, frame):
+    return chunk(0x2005, struct.pack("<HhhBHh5xH", layer_index, 0, 0, 255, 1, 0, frame))
+
+
+def cel_tilemap(layer_index):
+    head = struct.pack("<HhhBHh5x", layer_index, 0, 0, 255, 3, 0)
+    body = struct.pack("<HHHIIII10x", 1, 1, 32, 0x1FFFFFFF, 0, 0, 0) + zlib.compress(b"\0\0\0\0")
+    return chunk(0x2005, head + body)
+
+
+def palette(colors):
+    data = struct.pack("<III8x", len(colors), 0, len(colors) - 1)
+    for r, g, b, a in colors:
+        data += struct.pack("<HBBBB", 0, r, g, b, a)
+    return chunk(0x2019, data)
+
+
+def tags(entries):
+    data = struct.pack("<H8x", len(entries))
+    for name, start, end, direction in entries:
+        data += struct.pack("<HHBH6x3Bx", start, end, direction, 0, 0, 0, 0) + string(name)
+    return chunk(0x2018, data)
+
+
+def pixels_bytes(p, bpp):
+    if bpp == 32:
+        return bytes(p)
+    if bpp == 8:
+        return bytes([p])
+    raise ValueError(bpp)
+
+
+def frame(duration, chunks):
+    body = b"".join(chunks)
+    return struct.pack("<IHHH2xI", len(body) + 16, 0xF1FA, len(chunks), duration, len(chunks)) + body
+
+
+def aseprite(width, height, depth, frames, transparent_index=0, colors=0):
+    body = b"".join(frames)
+    header = struct.pack(
+        "<IHHHHHIHIIB3xHBBhhHH84x",
+        len(body) + 128, 0xA5E0, len(frames), width, height, depth,
+        1, 100, 0, 0, transparent_index, colors, 1, 1, 0, 0, 16, 16,
+    )
+    assert len(header) == 128
+    return header + body
+
+
+def png(path, rows):
+    height, width = len(rows), len(rows[0])
+    raw = b"".join(b"\0" + b"".join(bytes(p) for p in row) for row in rows)
+
+    def block(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    data = b"\x89PNG\r\n\x1a\n" + block(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+    data += block(b"IDAT", zlib.compress(raw)) + block(b"IEND", b"")
+    with open(path, "wb") as out:
+        out.write(data)
+
+
+def write(name, data):
+    with open(os.path.join(HERE, name), "wb") as out:
+        out.write(data)
+
+
+def newt():
+    """8x6 RGBA, 2 frames, 100 ms and 200 ms.
+
+    Layers: body (both frames, frame 2 linked to frame 1), eye (moves),
+    hidden (red, invisible: must not appear) and a tag "blink" over both frames.
+    """
+    w, h = 8, 6
+    body = [[CLEAR] * w for _ in range(h)]
+    for y in range(2, 5):
+        for x in range(1, 7):
+            body[y][x] = GREEN
+    for x in range(1, 7):
+        body[4][x] = DARK
+    body_pixels = [p for row in body[2:5] for p in row[1:7]]
+    eye = [WHITE]
+    hidden = [RED] * 4
+
+    f0 = frame(100, [
+        layer("body"), layer("eye"), layer("hidden", flags=0),
+        tags([("blink", 0, 1, 0)]),
+        cel_image(0, 1, 2, 6, 3, body_pixels, 32),
+        cel_image(1, 5, 2, 1, 1, eye, 32, compressed=False),
+        cel_image(2, 0, 0, 2, 2, hidden, 32),
+    ])
+    f1 = frame(200, [
+        cel_linked(0, 0),
+        cel_image(1, 5, 3, 1, 1, eye, 32),
+    ])
+    write("newt.aseprite", aseprite(w, h, 32, [f0, f1]))
+
+    for i, (ex, ey) in enumerate([(5, 2), (5, 3)]):
+        rows = [row[:] for row in body]
+        rows[ey][ex] = WHITE
+        png(os.path.join(HERE, "newt_%d.png" % i), rows)
+
+
+def indexed():
+    """4x4 indexed, 1 frame: index 0 is transparent, half-opaque cel opacity is not used."""
+    colors = [(0, 0, 0, 0), (58, 107, 53, 255), (240, 240, 232, 255)]
+    idx = [0, 1, 1, 0,
+           1, 2, 2, 1,
+           1, 2, 2, 1,
+           0, 1, 1, 0]
+    f0 = frame(100, [palette(colors), layer("art"), cel_image(0, 0, 0, 4, 4, idx, 8)])
+    write("leaf_indexed.aseprite", aseprite(4, 4, 8, [f0], transparent_index=0, colors=3))
+    rows = [[colors[idx[y * 4 + x]] for x in range(4)] for y in range(4)]
+    png(os.path.join(HERE, "leaf_indexed_0.png"), rows)
+
+
+def tilemap():
+    """A file with a tilemap layer, which the importer refuses."""
+    f0 = frame(100, [layer("tiles", kind=2), cel_tilemap(0)])
+    write("tilemap.aseprite", aseprite(4, 4, 32, [f0]))
+
+
+if __name__ == "__main__":
+    newt()
+    indexed()
+    tilemap()
