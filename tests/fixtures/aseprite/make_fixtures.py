@@ -182,6 +182,40 @@ def palette_change():
     png(os.path.join(HERE, "palette_change_1.png"), [[CLEAR, blue], [CLEAR, blue]])
 
 
+def mul_un8(a, b):
+    t = a * b + 0x80
+    return ((t >> 8) + t) >> 8
+
+
+def blend_normal(backdrop, src):
+    """Aseprite rgba_blender_normal at full opacity, in integers."""
+    if backdrop[3] == 0:
+        return src
+    if src[3] == 0:
+        return backdrop
+    sa, ba = src[3], backdrop[3]
+    ra = sa + ba - mul_un8(ba, sa)
+    # C integer division truncates toward zero.
+    ch = [int(backdrop[i] + (src[i] - backdrop[i]) * sa / ra) for i in range(3)]
+    return (ch[0], ch[1], ch[2], ra)
+
+
+def translucent():
+    """3x1 RGBA, 2 layers: a half-transparent red cel over x 0..1 and a
+    blue cel at cel opacity 128 over x 1..2, overlapping at x 1."""
+    red = (255, 0, 0, 128)
+    blue = (0, 0, 255, 255)
+    f0 = frame(100, [
+        layer("under"), layer("over"),
+        cel_image(0, 0, 0, 2, 1, [red, red], 32),
+        cel_image(1, 1, 0, 2, 1, [blue, blue], 32, opacity=128),
+    ])
+    write("translucent.aseprite", aseprite(3, 1, 32, [f0]))
+    faded = (0, 0, 255, mul_un8(255, mul_un8(128, 255)))
+    row = [red, blend_normal(red, faded), blend_normal(CLEAR, faded)]
+    png(os.path.join(HERE, "translucent_0.png"), [row])
+
+
 def tilemap():
     """A file with a tilemap layer, which the importer refuses."""
     f0 = frame(100, [layer("tiles", kind=2), cel_tilemap(0)])
@@ -192,4 +226,5 @@ if __name__ == "__main__":
     newt()
     indexed()
     palette_change()
+    translucent()
     tilemap()

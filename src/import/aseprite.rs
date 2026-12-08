@@ -452,7 +452,7 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
                             }
                         }
                     };
-                    px[3] = mul8(mul8(px[3], cel.opacity), layer.opacity);
+                    px[3] = mul8(px[3], mul8(cel.opacity, layer.opacity));
                     let dst = canvas.get_pixel_mut(x as u32, y as u32);
                     *dst = Rgba(over(px, dst.0));
                 }
@@ -540,23 +540,29 @@ fn blend_name(mode: u16) -> String {
     NAMES.get(mode as usize).map_or_else(|| format!("#{}", mode), |n| (*n).to_string())
 }
 
+/// Aseprite's rounded 8-bit multiply (`MUL_UN8`).
 fn mul8(a: u8, b: u8) -> u8 {
-    ((a as u32 * b as u32 + 127) / 255) as u8
+    let t = a as u32 * b as u32 + 0x80;
+    (((t >> 8) + t) >> 8) as u8
 }
 
-/// Straight-alpha source-over compositing.
+/// Aseprite's normal blend (`rgba_blender_normal`) with full opacity: the
+/// source alpha already carries the cel and layer opacity.
 fn over(src: [u8; 4], dst: [u8; 4]) -> [u8; 4] {
-    let sa = src[3] as u32;
-    if sa == 255 {
+    if dst[3] == 0 {
         return src;
     }
-    if sa == 0 {
+    if src[3] == 0 {
         return dst;
     }
-    let da = dst[3] as u32 * (255 - sa) / 255;
-    let out_a = sa + da;
-    let ch = |i: usize| ((src[i] as u32 * sa + dst[i] as u32 * da + out_a / 2) / out_a) as u8;
-    [ch(0), ch(1), ch(2), out_a as u8]
+    let sa = src[3] as i32;
+    let ba = dst[3] as i32;
+    let ra = sa + ba - mul8(dst[3], src[3]) as i32;
+    let ch = |i: usize| {
+        let (b, s) = (dst[i] as i32, src[i] as i32);
+        (b + (s - b) * sa / ra) as u8
+    };
+    [ch(0), ch(1), ch(2), ra as u8]
 }
 
 /// The result of importing an Aseprite file.
@@ -701,6 +707,10 @@ mod tests {
         assert_eq!(over([1, 2, 3, 0], [9, 9, 9, 255]), [9, 9, 9, 255]);
         assert_eq!(over([255, 0, 0, 128], [0, 0, 0, 0]), [255, 0, 0, 128]);
         assert_eq!(over([255, 255, 255, 128], [0, 0, 0, 255]), [128, 128, 128, 255]);
+        // Two half-transparent pixels: 128 + 128 - MUL_UN8(128, 128) = 192.
+        assert_eq!(over([0, 0, 255, 128], [255, 0, 0, 128]), [85, 0, 170, 192]);
+        assert_eq!(mul8(128, 128), 64);
+        assert_eq!(mul8(255, 77), 77);
     }
 
     #[test]

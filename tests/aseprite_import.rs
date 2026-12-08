@@ -105,3 +105,13 @@ fn palette_changes_apply_per_frame_and_linked_cels_keep_their_position() {
     assert_renders_as(dir.path(), "palette_change_0", "palette_change_0.png");
     assert_renders_as(dir.path(), "palette_change_1", "palette_change_1.png");
 }
+
+#[test]
+fn translucent_overlapping_cels_flatten_like_aseprite() {
+    let dir = tempfile::tempdir().unwrap();
+    import(dir.path(), "translucent.aseprite");
+    assert_renders_as(dir.path(), "translucent", "translucent_0.png");
+    // The overlap has alpha 192, as in the Aseprite normal blend.
+    let (_, _, px) = pixels(&dir.path().join("translucent.png"));
+    assert_eq!(px[1][3], 192, "{px:?}");
+}
