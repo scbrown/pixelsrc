@@ -358,6 +358,74 @@ pub fn add_animation_to_atlas(
     );
 }
 
+/// Check named attachment points against a canvas and scale them.
+///
+/// Names must be non-empty and every point must lie inside the `width` x
+/// `height` canvas. Returns the points multiplied by `scale`.
+pub fn checked_points(
+    points: &BTreeMap<String, [i32; 2]>,
+    canvas: (u32, u32),
+    scale: u32,
+) -> Result<BTreeMap<String, [i32; 2]>, String> {
+    for (name, point) in points {
+        check_point(name, *point, canvas)?;
+    }
+    let s = scale.max(1) as i32;
+    Ok(points.iter().map(|(name, [x, y])| (name.clone(), [x * s, y * s])).collect())
+}
+
+/// Check one attachment point against a canvas.
+pub fn check_point(name: &str, [x, y]: [i32; 2], canvas: (u32, u32)) -> Result<(), String> {
+    let (w, h) = (canvas.0 as i32, canvas.1 as i32);
+    if name.is_empty() {
+        return Err("attachment point names must not be empty".to_string());
+    }
+    if x < 0 || y < 0 || x >= w || y >= h {
+        return Err(format!(
+            "attachment point '{}' at [{}, {}] is outside the {}x{} canvas",
+            name, x, y, w, h
+        ));
+    }
+    Ok(())
+}
+
+/// Check an animation's per-frame point overrides against its frames.
+///
+/// Rejects more `frame_metadata` entries than frames, and any non-null override
+/// outside the canvas of the frame it applies to. `canvas_of` returns a frame
+/// sprite's unscaled canvas size.
+pub fn check_point_overrides(
+    frames: &[String],
+    overrides: Option<&[crate::models::FrameMetadata]>,
+    canvas_of: impl Fn(&str) -> Option<(u32, u32)>,
+) -> Result<(), String> {
+    let Some(overrides) = overrides else {
+        return Ok(());
+    };
+    let has_points = overrides.iter().any(|m| m.points.is_some());
+    if has_points && overrides.len() > frames.len() {
+        return Err(format!(
+            "frame_metadata has {} entries but the animation has {} frames",
+            overrides.len(),
+            frames.len()
+        ));
+    }
+    for (i, meta) in overrides.iter().enumerate() {
+        let Some(points) = &meta.points else { continue };
+        let frame = &frames[i];
+        let canvas = canvas_of(frame)
+            .ok_or_else(|| format!("frame {} sprite '{}' is not available", i, frame))?;
+        for (name, point) in points {
+            if let Some(point) = point {
+                check_point(name, *point, canvas).map_err(|e| format!("frame {}: {}", i, e))?;
+            } else if name.is_empty() {
+                return Err(format!("frame {}: attachment point names must not be empty", i));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Resolve per-frame attachment points for an animation.
 ///
 /// For each frame, a point comes from the animation's frame override when one is

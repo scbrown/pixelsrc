@@ -1718,6 +1718,7 @@ fn run_atlas_render(
 
     // Render all sprites to images
     let mut sprite_inputs: Vec<SpriteInput> = Vec::new();
+    let mut canvases: HashMap<String, (u32, u32)> = HashMap::new();
 
     for sprite in sprites.values() {
         // Resolve palette
@@ -1800,7 +1801,14 @@ fn run_atlas_render(
         } else {
             (None, None)
         };
-        let points = match sprite_points_checked(sprite, canvas, scale) {
+        canvases.insert(sprite.name.clone(), canvas);
+        let points = match sprite
+            .metadata
+            .as_ref()
+            .and_then(|m| m.points.as_ref())
+            .map(|p| crate::atlas::checked_points(p, canvas, u32::from(scale)))
+            .transpose()
+        {
             Ok(points) => points,
             Err(message) => {
                 eprintln!("Error: sprite '{}': {}", sprite.name, message);
@@ -1830,6 +1838,18 @@ fn run_atlas_render(
     let output_dir = output
         .and_then(|p| p.parent())
         .unwrap_or_else(|| input.parent().unwrap_or(std::path::Path::new(".")));
+
+    // Check per-frame attachment point overrides against their frame canvases
+    for anim in animations.values() {
+        if let Err(message) = crate::atlas::check_point_overrides(
+            &anim.frames,
+            anim.frame_metadata.as_deref(),
+            |frame| canvases.get(frame).copied(),
+        ) {
+            eprintln!("Error: animation '{}': {}", anim.name, message);
+            return ExitCode::from(EXIT_ERROR);
+        }
+    }
 
     // Pack sprites into atlas(es)
     let result = pack_atlas(&sprite_inputs, &config, &base_name);
@@ -2012,31 +2032,6 @@ fn generate_libgdx_atlas(metadata: &crate::atlas::AtlasMetadata) -> String {
     }
 
     lines.join("\n")
-}
-
-/// Check a sprite's attachment points against its canvas and scale them.
-fn sprite_points_checked(
-    sprite: &crate::models::Sprite,
-    canvas: (u32, u32),
-    scale: u8,
-) -> Result<Option<std::collections::BTreeMap<String, [i32; 2]>>, String> {
-    let Some(points) = sprite.metadata.as_ref().and_then(|m| m.points.as_ref()) else {
-        return Ok(None);
-    };
-    let (w, h) = (canvas.0 as i32, canvas.1 as i32);
-    for (name, [x, y]) in points {
-        if name.is_empty() {
-            return Err("attachment point names must not be empty".to_string());
-        }
-        if *x < 0 || *y < 0 || *x >= w || *y >= h {
-            return Err(format!(
-                "attachment point '{}' at [{}, {}] is outside the {}x{} canvas",
-                name, x, y, w, h
-            ));
-        }
-    }
-    let s = i32::from(scale.max(1));
-    Ok(Some(points.iter().map(|(name, [x, y])| (name.clone(), [x * s, y * s])).collect()))
 }
 
 /// Scale resolved per-frame attachment point tracks.
