@@ -124,3 +124,17 @@ fn chained_linked_cels_resolve_with_their_own_positions() {
         assert_renders_as(dir.path(), &format!("link_chain_{i}"), &format!("link_chain_{i}.png"));
     }
 }
+
+#[test]
+fn imports_six_bit_legacy_palette() {
+    let dir = tempfile::tempdir().unwrap();
+    import(dir.path(), "legacy_palette.aseprite");
+    assert_renders_as(dir.path(), "legacy_palette", "legacy_palette_0.png");
+}
+
+#[test]
+fn imports_grayscale_color_mode() {
+    let dir = tempfile::tempdir().unwrap();
+    import(dir.path(), "grayscale.aseprite");
+    assert_renders_as(dir.path(), "grayscale", "grayscale_0.png");
+}

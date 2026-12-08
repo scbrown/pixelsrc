@@ -25,7 +25,10 @@ const MAX_TOTAL_PIXELS: usize = 64 * 1024 * 1024;
 const HEADER_MAGIC: u16 = 0xA5E0;
 const FRAME_MAGIC: u16 = 0xF1FA;
 
+/// Legacy palette with 8-bit channels.
 const CHUNK_OLD_PALETTE: u16 = 0x0004;
+/// Legacy palette with 6-bit channels (0..63).
+const CHUNK_OLD_PALETTE_6BIT: u16 = 0x0011;
 const CHUNK_LAYER: u16 = 0x2004;
 const CHUNK_CEL: u16 = 0x2005;
 const CHUNK_TAGS: u16 = 0x2018;
@@ -356,7 +359,8 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
                         }
                     }
                 }
-                CHUNK_OLD_PALETTE if !new_palette_seen => {
+                CHUNK_OLD_PALETTE | CHUNK_OLD_PALETTE_6BIT if !new_palette_seen => {
+                    let six_bit = kind == CHUNK_OLD_PALETTE_6BIT;
                     let packets = c.u16()?;
                     let mut index = 0usize;
                     for _ in 0..packets {
@@ -371,7 +375,8 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
                                 if palette.len() <= index {
                                     palette.resize(index + 1, [0, 0, 0, 255]);
                                 }
-                                palette[index] = [rgb[0], rgb[1], rgb[2], 255];
+                                let ch = |v: u8| if six_bit { scale_6bit(v) } else { v };
+                                palette[index] = [ch(rgb[0]), ch(rgb[1]), ch(rgb[2]), 255];
                             }
                             index += 1;
                         }
@@ -576,6 +581,12 @@ fn blend_name(mode: u16) -> String {
     NAMES.get(mode as usize).map_or_else(|| format!("#{}", mode), |n| (*n).to_string())
 }
 
+/// A 6-bit legacy palette channel (0..63) as 8 bits, as Aseprite scales it.
+fn scale_6bit(v: u8) -> u8 {
+    let v = v & 0x3F;
+    (v << 2) | (v >> 4)
+}
+
 /// Aseprite's rounded 8-bit multiply (`MUL_UN8`).
 fn mul8(a: u8, b: u8) -> u8 {
     let t = a as u32 * b as u32 + 0x80;
@@ -746,6 +757,9 @@ mod tests {
         // Two half-transparent pixels: 128 + 128 - MUL_UN8(128, 128) = 192.
         assert_eq!(over([0, 0, 255, 128], [255, 0, 0, 128]), [85, 0, 170, 192]);
         assert_eq!(mul8(128, 128), 64);
+        assert_eq!(scale_6bit(0), 0);
+        assert_eq!(scale_6bit(63), 255);
+        assert_eq!(scale_6bit(32), 130);
         assert_eq!(mul8(255, 77), 77);
     }
 

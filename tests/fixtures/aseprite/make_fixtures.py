@@ -70,7 +70,7 @@ def tags(entries):
 
 
 def pixels_bytes(p, bpp):
-    if bpp == 32:
+    if bpp in (32, 16):
         return bytes(p)
     if bpp == 8:
         return bytes([p])
@@ -230,6 +230,33 @@ def link_chain():
         png(os.path.join(HERE, "link_chain_%d.png" % i), [row])
 
 
+def old_palette_chunk(kind, colors):
+    """A legacy palette chunk (0x0004 with 8-bit, 0x0011 with 6-bit channels):
+    one packet from index 0."""
+    data = struct.pack("<HBB", 1, 0, len(colors))
+    for rgb in colors:
+        data += bytes(rgb)
+    return chunk(kind, data)
+
+
+def legacy_palette():
+    """2x1 indexed, palette only in a 6-bit legacy chunk (0x0011)."""
+    six = [(0, 0, 0), (63, 32, 0)]
+    f0 = frame(100, [old_palette_chunk(0x0011, six), layer("art"), cel_image(0, 0, 0, 2, 1, [0, 1], 8)])
+    write("legacy_palette.aseprite", aseprite(2, 1, 8, [f0], transparent_index=0, colors=2))
+    scale = lambda v: (v << 2) | (v >> 4)
+    orange = tuple(scale(v) for v in six[1]) + (255,)
+    png(os.path.join(HERE, "legacy_palette_0.png"), [[CLEAR, orange]])
+
+
+def grayscale():
+    """3x1 grayscale (value, alpha): clear, mid gray, white."""
+    px = [(0, 0), (128, 255), (255, 255)]
+    f0 = frame(100, [layer("art"), cel_image(0, 0, 0, 3, 1, px, 16)])
+    write("grayscale.aseprite", aseprite(3, 1, 16, [f0]))
+    png(os.path.join(HERE, "grayscale_0.png"), [[CLEAR, (128, 128, 128, 255), (255, 255, 255, 255)]])
+
+
 def tilemap():
     """A file with a tilemap layer, which the importer refuses."""
     f0 = frame(100, [layer("tiles", kind=2), cel_tilemap(0)])
@@ -242,4 +269,6 @@ if __name__ == "__main__":
     palette_change()
     translucent()
     link_chain()
+    legacy_palette()
+    grayscale()
     tilemap()
