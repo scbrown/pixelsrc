@@ -97,3 +97,11 @@ fn refuses_corrupt_file_without_panicking() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("truncated"), "{stderr}");
 }
+
+#[test]
+fn palette_changes_apply_per_frame_and_linked_cels_keep_their_position() {
+    let dir = tempfile::tempdir().unwrap();
+    import(dir.path(), "palette_change.aseprite");
+    assert_renders_as(dir.path(), "palette_change_0", "palette_change_0.png");
+    assert_renders_as(dir.path(), "palette_change_1", "palette_change_1.png");
+}

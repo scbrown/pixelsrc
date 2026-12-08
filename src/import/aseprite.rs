@@ -202,6 +202,7 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
     let mut tags: Vec<AsepriteTag> = Vec::new();
     let mut frame_cels: Vec<Vec<Cel>> = Vec::with_capacity(frame_count);
     let mut durations: Vec<u32> = Vec::with_capacity(frame_count);
+    let mut frame_palettes: Vec<Vec<[u8; 4]>> = Vec::with_capacity(frame_count);
 
     for frame_index in 0..frame_count {
         let frame_start = r.pos;
@@ -382,36 +383,40 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
         r.pos = frame_end;
         frame_cels.push(cels);
         durations.push(duration);
+        // Palette chunks apply from their frame onward.
+        frame_palettes.push(palette.clone());
     }
 
     let visible = effective_visibility(&layers)?;
 
     let mut frames = Vec::with_capacity(frame_count);
     for (frame_index, cels) in frame_cels.iter().enumerate() {
-        // A linked cel is the same cel as the one in its target frame: same
-        // position, opacity, z-index and pixels.
-        let mut resolved: Vec<&Cel> = Vec::new();
+        // A linked cel shares its target's pixels; its position, opacity and
+        // z-index are its own (Aseprite's decoder copies the cel when they differ).
+        let mut resolved: Vec<(&Cel, &CelData)> = Vec::new();
         for cel in cels {
-            let target = match &cel.data {
+            let data = match &cel.data {
                 CelData::Linked(target) => frame_cels
                     .get(*target)
                     .and_then(|other| other.iter().find(|o| o.layer == cel.layer))
-                    .filter(|o| !matches!(o.data, CelData::Linked(_)))
+                    .map(|o| &o.data)
+                    .filter(|d| !matches!(d, CelData::Linked(_)))
                     .ok_or_else(|| {
                         format!(
                             "frame {}: a linked cel points at frame {} with no image",
                             frame_index, target
                         )
                     })?,
-                _ => cel,
+                data => data,
             };
-            resolved.push(target);
+            resolved.push((cel, data));
         }
+        let palette = &frame_palettes[frame_index];
         // Aseprite draws cels by layer index plus z-index, ties by z-index.
-        resolved.sort_by_key(|cel| (cel.layer as i32 + cel.z, cel.z));
+        resolved.sort_by_key(|(cel, _)| (cel.layer as i32 + cel.z, cel.z));
 
         let mut canvas = RgbaImage::from_pixel(width, height, Rgba([0, 0, 0, 0]));
-        for cel in resolved {
+        for (cel, data) in resolved {
             let Some(layer) = layers.get(cel.layer) else {
                 return Err(format!(
                     "frame {}: a cel refers to layer {} which does not exist",
@@ -421,7 +426,7 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
             if !visible[cel.layer] {
                 continue;
             }
-            let CelData::Image { width: cw, height: ch, pixels } = &cel.data else { continue };
+            let CelData::Image { width: cw, height: ch, pixels } = data else { continue };
             let background = layer.flags & LAYER_BACKGROUND != 0;
             for cy in 0..*ch {
                 for cx in 0..*cw {

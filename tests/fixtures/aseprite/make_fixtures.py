@@ -43,8 +43,10 @@ def cel_image(layer_index, x, y, w, h, pixels, bpp, opacity=255, compressed=True
     return chunk(0x2005, head + body)
 
 
-def cel_linked(layer_index, frame):
-    return chunk(0x2005, struct.pack("<HhhBHh5xH", layer_index, 0, 0, 255, 1, 0, frame))
+def cel_linked(layer_index, frame, x, y, opacity=255):
+    """A linked cel. Aseprite writes the cel's own position and opacity; they
+    normally equal the target's, and the decoder honors them when they differ."""
+    return chunk(0x2005, struct.pack("<HhhBHh5xH", layer_index, x, y, opacity, 1, 0, frame))
 
 
 def cel_tilemap(layer_index):
@@ -134,7 +136,7 @@ def newt():
         cel_image(2, 0, 0, 2, 2, hidden, 32),
     ])
     f1 = frame(200, [
-        cel_linked(0, 0),
+        cel_linked(0, 0, 1, 2),
         cel_image(1, 5, 3, 1, 1, eye, 32),
     ])
     write("newt.aseprite", aseprite(w, h, 32, [f0, f1]))
@@ -158,6 +160,28 @@ def indexed():
     png(os.path.join(HERE, "leaf_indexed_0.png"), rows)
 
 
+def palette_change():
+    """2x2 indexed, 2 frames: index 1 is red on frame 0 and blue from frame 1.
+
+    Frame 1's art is a linked cel moved one pixel right, so it also checks that
+    a linked cel keeps its own position while sharing the target's pixels.
+    """
+    blue = (40, 60, 220, 255)
+    idx = [1, 0,
+           1, 0]
+    f0 = frame(100, [
+        palette([(0, 0, 0, 0), RED]), layer("art"),
+        cel_image(0, 0, 0, 2, 2, idx, 8),
+    ])
+    f1 = frame(100, [
+        chunk(0x2019, struct.pack("<III8x", 2, 1, 1) + struct.pack("<HBBBB", 0, *blue)),
+        cel_linked(0, 0, 1, 0),
+    ])
+    write("palette_change.aseprite", aseprite(2, 2, 8, [f0, f1], transparent_index=0, colors=2))
+    png(os.path.join(HERE, "palette_change_0.png"), [[RED, CLEAR], [RED, CLEAR]])
+    png(os.path.join(HERE, "palette_change_1.png"), [[CLEAR, blue], [CLEAR, blue]])
+
+
 def tilemap():
     """A file with a tilemap layer, which the importer refuses."""
     f0 = frame(100, [layer("tiles", kind=2), cel_tilemap(0)])
@@ -167,4 +191,5 @@ def tilemap():
 if __name__ == "__main__":
     newt()
     indexed()
+    palette_change()
     tilemap()
