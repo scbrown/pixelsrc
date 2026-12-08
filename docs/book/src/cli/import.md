@@ -187,5 +187,8 @@ message naming the layer, rather than imported with different pixels:
 | Blend modes other than normal | Merge the layer down, or set it to normal |
 | A group with its own opacity or blend mode | Set the group to normal at 100% |
 
+Files are limited to a 4096x4096 canvas, 4096 frames and 64 Mi decoded pixels
+in total (width x height x frames).
+
 `--analyze`, `--hints` and `--size` do not apply to Aseprite input and are ignored
 with a warning.

@@ -18,6 +18,9 @@ use image::{DynamicImage, Rgba, RgbaImage};
 const MAX_PIXELS: usize = 4096 * 4096;
 /// Largest number of frames accepted.
 const MAX_FRAMES: usize = 4096;
+/// Largest total of decoded pixels across all frames (canvases, the stacked
+/// sheet and cel data are each bounded by this many pixels).
+const MAX_TOTAL_PIXELS: usize = 64 * 1024 * 1024;
 
 const HEADER_MAGIC: u16 = 0xA5E0;
 const FRAME_MAGIC: u16 = 0xF1FA;
@@ -187,6 +190,13 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
     if frame_count == 0 || frame_count > MAX_FRAMES {
         return Err(format!("unsupported Aseprite frame count {}", frame_count));
     }
+    let total = (width as usize) * (height as usize) * frame_count;
+    if total > MAX_TOTAL_PIXELS {
+        return Err(format!(
+            "the Aseprite file is too large to import: {} frames of {}x{} is {} pixels, over the {} limit",
+            frame_count, width, height, total, MAX_TOTAL_PIXELS
+        ));
+    }
     let bpp = match depth {
         32 => 4,
         16 => 2,
@@ -203,6 +213,8 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
     let mut frame_cels: Vec<Vec<Cel>> = Vec::with_capacity(frame_count);
     let mut durations: Vec<u32> = Vec::with_capacity(frame_count);
     let mut frame_palettes: Vec<Vec<[u8; 4]>> = Vec::with_capacity(frame_count);
+    // Decoded cel bytes so far, bounded so many small cels cannot add up.
+    let mut cel_bytes: usize = 0;
 
     for frame_index in 0..frame_count {
         let frame_start = r.pos;
@@ -276,6 +288,13 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
                             let expected = (w as usize) * (h as usize) * bpp;
                             if (w as usize) * (h as usize) > MAX_PIXELS {
                                 return Err(format!("frame {}: a cel is too large", frame_index));
+                            }
+                            cel_bytes += expected;
+                            if cel_bytes > MAX_TOTAL_PIXELS * 4 {
+                                return Err(format!(
+                                    "frame {}: the cels hold more pixel data than the import limit",
+                                    frame_index
+                                ));
                             }
                             let pixels = if cel_type == 0 {
                                 c.take(expected)?.to_vec()
@@ -746,6 +765,21 @@ mod tests {
         assert!(decode(&header).unwrap_err().contains("truncated"));
         header[12] = 24;
         assert!(decode(&header).unwrap_err().contains("color depth 24"));
+    }
+
+    #[test]
+    fn test_decode_refuses_total_pixel_budget_before_allocating() {
+        // 4096 frames of 4096x4096 would be 256 GiB of canvases; the header
+        // alone must be refused.
+        let mut header = vec![0u8; 128];
+        header[4..6].copy_from_slice(&HEADER_MAGIC.to_le_bytes());
+        header[6..8].copy_from_slice(&4096u16.to_le_bytes());
+        header[8..10].copy_from_slice(&4096u16.to_le_bytes());
+        header[10..12].copy_from_slice(&4096u16.to_le_bytes());
+        header[12..14].copy_from_slice(&32u16.to_le_bytes());
+        let err = decode(&header).unwrap_err();
+        assert!(err.contains("too large to import"), "{err}");
+        assert!(err.contains("4096 frames of 4096x4096"), "{err}");
     }
 
     #[test]
