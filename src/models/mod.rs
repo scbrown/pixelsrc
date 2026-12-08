@@ -37,6 +37,20 @@ pub use variant::Variant;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn test_sprite_metadata_points_parse() {
+        let json = r#"{"origin": [0, 0], "points": {"head": [4, 2], "neck": [4, 4]}}"#;
+        let meta: SpriteMetadata = serde_json::from_str(json).unwrap();
+        let points = meta.points.unwrap();
+        assert_eq!(points["head"], [4, 2]);
+        assert_eq!(points["neck"], [4, 4]);
+        let frame: FrameMetadata =
+            serde_json::from_str(r#"{"points": {"neck": null, "head": [5, 1]}}"#).unwrap();
+        let fp = frame.points.unwrap();
+        assert_eq!(fp["neck"], None);
+        assert_eq!(fp["head"], Some([5, 1]));
+    }
     use std::collections::HashMap;
 
     #[test]
@@ -797,6 +811,7 @@ mod tests {
             ])),
             attach_in: None,
             attach_out: None,
+            points: None,
         };
         let json = serde_json::to_string(&metadata).unwrap();
         let parsed: SpriteMetadata = serde_json::from_str(&json).unwrap();
@@ -1285,6 +1300,7 @@ mod tests {
             boxes: None,
             attach_in: Some([4, 0]),
             attach_out: Some([4, 8]),
+            points: None,
         };
         let json = serde_json::to_string(&metadata).unwrap();
         let parsed: SpriteMetadata = serde_json::from_str(&json).unwrap();

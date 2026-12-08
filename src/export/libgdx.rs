@@ -301,15 +301,31 @@ mod tests {
         let mut frames = HashMap::new();
         frames.insert(
             "player_idle".to_string(),
-            AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: None, boxes: None },
+            AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: None, boxes: None, points: None },
         );
         frames.insert(
             "player_walk_1".to_string(),
-            AtlasFrame { x: 32, y: 0, w: 32, h: 32, origin: Some([16, 32]), boxes: None },
+            AtlasFrame {
+                x: 32,
+                y: 0,
+                w: 32,
+                h: 32,
+                origin: Some([16, 32]),
+                boxes: None,
+                points: None,
+            },
         );
         frames.insert(
             "player_walk_2".to_string(),
-            AtlasFrame { x: 64, y: 0, w: 32, h: 32, origin: Some([16, 32]), boxes: None },
+            AtlasFrame {
+                x: 64,
+                y: 0,
+                w: 32,
+                h: 32,
+                origin: Some([16, 32]),
+                boxes: None,
+                points: None,
+            },
         );
 
         let mut animations = HashMap::new();
@@ -319,6 +335,7 @@ mod tests {
                 frames: vec!["player_walk_1".to_string(), "player_walk_2".to_string()],
                 fps: 10,
                 tags: None,
+                points: None,
             },
         );
 
@@ -553,7 +570,7 @@ mod tests {
         let mut frames = HashMap::new();
         frames.insert(
             "sprite".to_string(),
-            AtlasFrame { x: 0, y: 0, w: 16, h: 16, origin: None, boxes: None },
+            AtlasFrame { x: 0, y: 0, w: 16, h: 16, origin: None, boxes: None, points: None },
         );
 
         let metadata = AtlasMetadata {

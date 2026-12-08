@@ -4,7 +4,7 @@
 
 use image::{Rgba, RgbaImage};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 /// Configuration for atlas packing
 #[derive(Debug, Clone)]
@@ -45,6 +45,9 @@ pub struct AtlasFrame {
     /// Collision boxes (hit, hurt, collide, trigger, etc.)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub boxes: Option<HashMap<String, AtlasBox>>,
+    /// Named attachment points `{name: [x, y]}` in frame pixels
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub points: Option<BTreeMap<String, [i32; 2]>>,
 }
 
 /// Animation metadata for atlas export
@@ -54,6 +57,10 @@ pub struct AtlasAnimation {
     pub fps: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tags: Option<HashMap<String, AtlasTag>>,
+    /// Attachment point positions per frame: `{name: [[x, y] | null, ...]}`,
+    /// one entry per frame (`null` where the point is hidden or undefined)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub points: Option<BTreeMap<String, Vec<Option<[i32; 2]>>>>,
 }
 
 /// A tag within an animation (frame range)
@@ -91,6 +98,8 @@ pub struct SpriteInput {
     pub origin: Option<[i32; 2]>,
     /// Optional collision boxes for this sprite
     pub boxes: Option<HashMap<String, AtlasBox>>,
+    /// Optional named attachment points for this sprite
+    pub points: Option<BTreeMap<String, [i32; 2]>>,
 }
 
 /// A shelf in the shelf packing algorithm
@@ -162,6 +171,7 @@ pub fn pack_atlas(
                             h: sprite_h,
                             origin: sprite.origin,
                             boxes: sprite.boxes.clone(),
+                            points: sprite.points.clone(),
                         },
                     ),
                 );
@@ -208,6 +218,7 @@ pub fn pack_atlas(
                             h: sprite_h,
                             origin: sprite.origin,
                             boxes: sprite.boxes.clone(),
+                            points: sprite.points.clone(),
                         },
                     ),
                 );
@@ -341,14 +352,192 @@ pub fn add_animation_to_atlas(
     frame_names: &[String],
     fps: u32,
 ) {
-    metadata
-        .animations
-        .insert(name.to_string(), AtlasAnimation { frames: frame_names.to_vec(), fps, tags: None });
+    metadata.animations.insert(
+        name.to_string(),
+        AtlasAnimation { frames: frame_names.to_vec(), fps, tags: None, points: None },
+    );
+}
+
+/// Check named attachment points against a canvas and scale them.
+///
+/// Names must be non-empty and every point must lie inside the `width` x
+/// `height` canvas. Returns the points multiplied by `scale`.
+pub fn checked_points(
+    points: &BTreeMap<String, [i32; 2]>,
+    canvas: (u32, u32),
+    scale: u32,
+) -> Result<BTreeMap<String, [i32; 2]>, String> {
+    for (name, point) in points {
+        check_point(name, *point, canvas)?;
+    }
+    let s = scale.max(1) as i32;
+    Ok(points.iter().map(|(name, [x, y])| (name.clone(), [x * s, y * s])).collect())
+}
+
+/// Check one attachment point against a canvas.
+pub fn check_point(name: &str, [x, y]: [i32; 2], canvas: (u32, u32)) -> Result<(), String> {
+    let (w, h) = (canvas.0 as i32, canvas.1 as i32);
+    if name.is_empty() {
+        return Err("attachment point names must not be empty".to_string());
+    }
+    if x < 0 || y < 0 || x >= w || y >= h {
+        return Err(format!(
+            "attachment point '{}' at [{}, {}] is outside the {}x{} canvas",
+            name, x, y, w, h
+        ));
+    }
+    Ok(())
+}
+
+/// Check an animation's per-frame point overrides against its frames.
+///
+/// Rejects more `frame_metadata` entries than frames, and any non-null override
+/// outside the canvas of the frame it applies to. `canvas_of` returns a frame
+/// sprite's unscaled canvas size.
+pub fn check_point_overrides(
+    frames: &[String],
+    overrides: Option<&[crate::models::FrameMetadata]>,
+    canvas_of: impl Fn(&str) -> Option<(u32, u32)>,
+) -> Result<(), String> {
+    let Some(overrides) = overrides else {
+        return Ok(());
+    };
+    let has_points = overrides.iter().any(|m| m.points.is_some());
+    if has_points && overrides.len() > frames.len() {
+        return Err(format!(
+            "frame_metadata has {} entries but the animation has {} frames",
+            overrides.len(),
+            frames.len()
+        ));
+    }
+    for (i, meta) in overrides.iter().enumerate() {
+        let Some(points) = &meta.points else { continue };
+        let frame = &frames[i];
+        let canvas = canvas_of(frame)
+            .ok_or_else(|| format!("frame {} sprite '{}' is not available", i, frame))?;
+        for (name, point) in points {
+            if let Some(point) = point {
+                check_point(name, *point, canvas).map_err(|e| format!("frame {}: {}", i, e))?;
+            } else if name.is_empty() {
+                return Err(format!("frame {}: attachment point names must not be empty", i));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Resolve per-frame attachment points for an animation.
+///
+/// For each frame, a point comes from the animation's frame override when one is
+/// given (`null` hides it), otherwise from the frame sprite's own points. Returns
+/// `None` when no frame defines any point, so animations without points serialize
+/// unchanged.
+pub fn resolve_animation_points<'a>(
+    frames: &[String],
+    overrides: Option<&[crate::models::FrameMetadata]>,
+    sprite_points: impl Fn(&str) -> Option<&'a BTreeMap<String, [i32; 2]>>,
+) -> Option<BTreeMap<String, Vec<Option<[i32; 2]>>>> {
+    let mut names = std::collections::BTreeSet::new();
+    for (i, frame) in frames.iter().enumerate() {
+        if let Some(points) = sprite_points(frame) {
+            names.extend(points.keys().cloned());
+        }
+        if let Some(points) = overrides.and_then(|o| o.get(i)).and_then(|m| m.points.as_ref()) {
+            names.extend(points.keys().cloned());
+        }
+    }
+    if names.is_empty() {
+        return None;
+    }
+    let resolved = names
+        .into_iter()
+        .map(|name| {
+            let per_frame = frames
+                .iter()
+                .enumerate()
+                .map(|(i, frame)| {
+                    let over = overrides
+                        .and_then(|o| o.get(i))
+                        .and_then(|m| m.points.as_ref())
+                        .and_then(|p| p.get(&name));
+                    match over {
+                        Some(value) => *value,
+                        None => sprite_points(frame).and_then(|p| p.get(&name)).copied(),
+                    }
+                })
+                .collect();
+            (name, per_frame)
+        })
+        .collect();
+    Some(resolved)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn points(pairs: &[(&str, [i32; 2])]) -> BTreeMap<String, [i32; 2]> {
+        pairs.iter().map(|(n, p)| (n.to_string(), *p)).collect()
+    }
+
+    #[test]
+    fn test_resolve_animation_points_from_frame_sprites() {
+        let frames = vec!["a".to_string(), "b".to_string()];
+        let a = points(&[("head", [4, 2]), ("neck", [4, 4])]);
+        let b = points(&[("head", [4, 3])]);
+        let resolved = resolve_animation_points(&frames, None, |f| match f {
+            "a" => Some(&a),
+            "b" => Some(&b),
+            _ => None,
+        })
+        .unwrap();
+        assert_eq!(resolved["head"], vec![Some([4, 2]), Some([4, 3])]);
+        // A point missing on a frame resolves to null for that frame
+        assert_eq!(resolved["neck"], vec![Some([4, 4]), None]);
+    }
+
+    #[test]
+    fn test_resolve_animation_points_overrides_and_hides() {
+        use crate::models::FrameMetadata;
+        let frames = vec!["a".to_string(), "a".to_string()];
+        let a = points(&[("head", [4, 2]), ("neck", [4, 4])]);
+        let overrides = vec![
+            FrameMetadata {
+                points: Some(BTreeMap::from([("head".to_string(), Some([5, 1]))])),
+                ..Default::default()
+            },
+            FrameMetadata {
+                points: Some(BTreeMap::from([("neck".to_string(), None)])),
+                ..Default::default()
+            },
+        ];
+        let resolved = resolve_animation_points(&frames, Some(&overrides), |_| Some(&a)).unwrap();
+        assert_eq!(resolved["head"], vec![Some([5, 1]), Some([4, 2])]);
+        assert_eq!(resolved["neck"], vec![Some([4, 4]), None]);
+    }
+
+    #[test]
+    fn test_resolve_animation_points_none_without_points() {
+        let frames = vec!["a".to_string()];
+        assert!(resolve_animation_points(&frames, None, |_| None).is_none());
+    }
+
+    #[test]
+    fn test_atlas_points_serialize_sorted_and_omitted_when_absent() {
+        let frame = AtlasFrame {
+            x: 0,
+            y: 0,
+            w: 8,
+            h: 8,
+            origin: None,
+            boxes: None,
+            points: Some(points(&[("neck", [4, 4]), ("head", [4, 2])])),
+        };
+        let json = serde_json::to_string(&frame).unwrap();
+        assert!(json.contains(r#""points":{"head":[4,2],"neck":[4,4]}"#), "{json}");
+        let bare = AtlasFrame { points: None, ..frame };
+        assert!(!serde_json::to_string(&bare).unwrap().contains("points"));
+    }
 
     fn make_solid_sprite(name: &str, width: u32, height: u32, color: Rgba<u8>) -> SpriteInput {
         SpriteInput {
@@ -356,6 +545,7 @@ mod tests {
             image: RgbaImage::from_pixel(width, height, color),
             origin: None,
             boxes: None,
+            points: None,
         }
     }
 
@@ -559,11 +749,27 @@ mod tests {
             frames: HashMap::from([
                 (
                     "sprite1".to_string(),
-                    AtlasFrame { x: 0, y: 0, w: 16, h: 16, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 0,
+                        y: 0,
+                        w: 16,
+                        h: 16,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "sprite2".to_string(),
-                    AtlasFrame { x: 16, y: 0, w: 16, h: 16, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 16,
+                        y: 0,
+                        w: 16,
+                        h: 16,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
             ]),
             animations: HashMap::new(),
@@ -617,6 +823,7 @@ mod tests {
                 ("hurt".to_string(), AtlasBox { x: 4, y: 0, w: 24, h: 32 }),
                 ("hit".to_string(), AtlasBox { x: 20, y: 8, w: 20, h: 16 }),
             ])),
+            points: None,
         };
 
         let result = pack_atlas(&[sprite], &AtlasConfig::default(), "test");
@@ -659,6 +866,7 @@ mod tests {
                         ("hurt".to_string(), AtlasBox { x: 4, y: 0, w: 24, h: 32 }),
                         ("hit".to_string(), AtlasBox { x: 20, y: 8, w: 20, h: 16 }),
                     ])),
+                    points: None,
                 },
             )]),
             animations: HashMap::new(),

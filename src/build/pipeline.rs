@@ -729,6 +729,9 @@ impl BuildPipeline {
                     }
                 }
 
+                // Canvas size before scaling, for checking attachment points
+                let canvas = (image.width(), image.height());
+
                 // Apply scale if configured
                 let final_image = if scale > 1 {
                     image::imageops::resize(
@@ -753,7 +756,22 @@ impl BuildPipeline {
                     })
                 });
 
-                Ok(SpriteInput { name: task.qualified_name, image: final_image, origin, boxes })
+                let points = task
+                    .sprite
+                    .metadata
+                    .as_ref()
+                    .and_then(|m| m.points.as_ref())
+                    .map(|p| crate::atlas::checked_points(p, canvas, scale))
+                    .transpose()
+                    .map_err(|e| format!("sprite '{}': {}", task.sprite.name, e))?;
+
+                Ok(SpriteInput {
+                    name: task.qualified_name,
+                    image: final_image,
+                    origin,
+                    boxes,
+                    points,
+                })
             })
             .collect();
 

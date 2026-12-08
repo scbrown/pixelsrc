@@ -195,6 +195,31 @@ Attach additional data for game engine integration:
 | `boxes.hit` | Damage-dealing region |
 | `boxes.collide` | Physics collision boundary |
 | `boxes.trigger` | Interaction trigger zone |
+| `points` | Named attachment points `{name: [x, y]}` |
+
+### Attachment Points
+
+Named points mark where accessories attach (a hat on `head`, a scarf on `neck`),
+so one accessory can follow any creature without a combined sprite per pairing:
+
+```json5
+{
+  type: "sprite",
+  name: "newt_idle_0",
+  size: [32, 32],
+  palette: "earthy",
+  regions: { /* ... */ },
+  metadata: {
+    points: { head: [16, 6], neck: [16, 12] },
+  },
+}
+```
+
+Coordinates are canvas pixels from the top-left and must lie inside the canvas:
+`pxl validate` warns about a point outside it, and `pxl render --format atlas`
+refuses one. Atlas output writes each frame's `points`, scaled with `--scale`.
+Animations can move or hide points per frame (see
+[Per-Frame Metadata](animation.md#per-frame-metadata)).
 
 ## Nine-Slice
 

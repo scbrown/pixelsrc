@@ -147,7 +147,15 @@ mod tests {
             frames: HashMap::from([
                 (
                     "sprite1".to_string(),
-                    AtlasFrame { x: 0, y: 0, w: 16, h: 16, origin: None, boxes: None },
+                    AtlasFrame {
+                        x: 0,
+                        y: 0,
+                        w: 16,
+                        h: 16,
+                        origin: None,
+                        boxes: None,
+                        points: None,
+                    },
                 ),
                 (
                     "sprite2".to_string(),
@@ -161,6 +169,7 @@ mod tests {
                             "hit".to_string(),
                             AtlasBox { x: 2, y: 2, w: 12, h: 12 },
                         )])),
+                        points: None,
                     },
                 ),
             ]),
@@ -170,6 +179,7 @@ mod tests {
                     frames: vec!["sprite1".to_string(), "sprite2".to_string()],
                     fps: 10,
                     tags: None,
+                    points: None,
                 },
             )]),
         }
@@ -293,7 +303,7 @@ mod tests {
             size: [32, 32],
             frames: HashMap::from([(
                 "sprite".to_string(),
-                AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: None, boxes: None },
+                AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: None, boxes: None, points: None },
             )]),
             animations: HashMap::new(),
         };

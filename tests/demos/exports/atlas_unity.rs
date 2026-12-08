@@ -36,6 +36,7 @@ fn build_atlas_metadata(jsonl: &str) -> AtlasMetadata {
                     h,
                     origin,
                     boxes: None,
+                    points: None,
                 },
             );
             frame_index += 1;

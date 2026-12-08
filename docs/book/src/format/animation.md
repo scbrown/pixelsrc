@@ -313,6 +313,35 @@ Define hitboxes and metadata that vary across frames:
 
 Frame 1 has no hitbox (`null`), while frames 2 and 3 have active hit regions.
 
+Attachment points work the same way. Each frame takes the points of its frame
+sprite; a `points` entry in `frame_metadata` moves a point for that frame, and
+`null` hides it:
+
+```json5
+{
+  type: "animation",
+  name: "idle",
+  frames: ["newt_idle_0", "newt_idle_1"],
+  frame_metadata: [
+    {},
+    { points: { head: [16, 7], neck: null } },
+  ],
+}
+```
+
+`pxl render --format atlas` resolves this into one track per point on the
+animation, with `null` on frames where the point is hidden or undefined:
+
+```json
+"animations": {
+  "idle": {
+    "frames": ["newt_idle_0", "newt_idle_1"],
+    "fps": 4,
+    "points": { "head": [[16, 6], [16, 7]], "neck": [[16, 12], null] }
+  }
+}
+```
+
 ## Secondary Motion (Attachments)
 
 Animate attached elements like hair, capes, or tails that follow the parent animation with configurable delay:
