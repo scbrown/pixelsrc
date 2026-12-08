@@ -216,6 +216,20 @@ def translucent():
     png(os.path.join(HERE, "translucent_0.png"), [row])
 
 
+def link_chain():
+    """3x1 RGBA, 3 frames: frame 1 links to frame 0 and frame 2 links to
+    frame 1, each moved one pixel right of the previous."""
+    px = [GREEN]
+    f0 = frame(100, [layer("dot"), cel_image(0, 0, 0, 1, 1, px, 32)])
+    f1 = frame(100, [cel_linked(0, 0, 1, 0)])
+    f2 = frame(100, [cel_linked(0, 1, 2, 0)])
+    write("link_chain.aseprite", aseprite(3, 1, 32, [f0, f1, f2]))
+    for i in range(3):
+        row = [CLEAR] * 3
+        row[i] = GREEN
+        png(os.path.join(HERE, "link_chain_%d.png" % i), [row])
+
+
 def tilemap():
     """A file with a tilemap layer, which the importer refuses."""
     f0 = frame(100, [layer("tiles", kind=2), cel_tilemap(0)])
@@ -227,4 +241,5 @@ if __name__ == "__main__":
     indexed()
     palette_change()
     translucent()
+    link_chain()
     tilemap()

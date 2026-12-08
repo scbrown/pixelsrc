@@ -115,3 +115,12 @@ fn translucent_overlapping_cels_flatten_like_aseprite() {
     let (_, _, px) = pixels(&dir.path().join("translucent.png"));
     assert_eq!(px[1][3], 192, "{px:?}");
 }
+
+#[test]
+fn chained_linked_cels_resolve_with_their_own_positions() {
+    let dir = tempfile::tempdir().unwrap();
+    import(dir.path(), "link_chain.aseprite");
+    for i in 0..3 {
+        assert_renders_as(dir.path(), &format!("link_chain_{i}"), &format!("link_chain_{i}.png"));
+    }
+}

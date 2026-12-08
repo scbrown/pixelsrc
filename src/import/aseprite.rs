@@ -416,20 +416,7 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
         // z-index are its own (Aseprite's decoder copies the cel when they differ).
         let mut resolved: Vec<(&Cel, &CelData)> = Vec::new();
         for cel in cels {
-            let data = match &cel.data {
-                CelData::Linked(target) => frame_cels
-                    .get(*target)
-                    .and_then(|other| other.iter().find(|o| o.layer == cel.layer))
-                    .map(|o| &o.data)
-                    .filter(|d| !matches!(d, CelData::Linked(_)))
-                    .ok_or_else(|| {
-                        format!(
-                            "frame {}: a linked cel points at frame {} with no image",
-                            frame_index, target
-                        )
-                    })?,
-                data => data,
-            };
+            let data = resolve_link(&frame_cels, cel, frame_index)?;
             resolved.push((cel, data));
         }
         let palette = &frame_palettes[frame_index];
@@ -483,6 +470,34 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
     }
 
     Ok(AsepriteFile { width, height, frames, tags })
+}
+
+/// The pixels of a cel, following linked cels (transitively, refusing cycles)
+/// to the cel on the same layer that holds the image.
+fn resolve_link<'a>(
+    frame_cels: &'a [Vec<Cel>],
+    cel: &'a Cel,
+    frame_index: usize,
+) -> Result<&'a CelData, String> {
+    let mut data = &cel.data;
+    let mut hops = 0;
+    while let CelData::Linked(target) = data {
+        hops += 1;
+        if hops > frame_cels.len() {
+            return Err(format!("frame {}: linked cels form a cycle", frame_index));
+        }
+        data = frame_cels
+            .get(*target)
+            .and_then(|other| other.iter().find(|o| o.layer == cel.layer))
+            .map(|o| &o.data)
+            .ok_or_else(|| {
+                format!(
+                    "frame {}: a linked cel points at frame {} with no cel on its layer",
+                    frame_index, target
+                )
+            })?;
+    }
+    Ok(data)
 }
 
 /// Which layers draw: visible themselves and inside visible groups. Refuses
@@ -798,6 +813,27 @@ mod tests {
         assert!(err.contains("4294967296 pixels"), "{err}");
         assert_eq!(4096u64 * 4096 * 256, 1u64 << 32);
         assert_eq!((4096u32.wrapping_mul(4096)).wrapping_mul(256), 0);
+    }
+
+    #[test]
+    fn test_resolve_link_follows_chains_and_refuses_cycles() {
+        let cel = |frame: Option<usize>| Cel {
+            layer: 0,
+            x: 0,
+            y: 0,
+            opacity: 255,
+            z: 0,
+            data: match frame {
+                Some(f) => CelData::Linked(f),
+                None => CelData::Image { width: 1, height: 1, pixels: vec![7, 7, 7, 255] },
+            },
+        };
+        let chain = vec![vec![cel(None)], vec![cel(Some(0))], vec![cel(Some(1))]];
+        let data = resolve_link(&chain, &chain[2][0], 2).unwrap();
+        assert!(matches!(data, CelData::Image { .. }));
+        let cycle = vec![vec![cel(Some(1))], vec![cel(Some(0))]];
+        let err = resolve_link(&cycle, &cycle[0][0], 0).unwrap_err();
+        assert!(err.contains("cycle"), "{err}");
     }
 
     #[test]
