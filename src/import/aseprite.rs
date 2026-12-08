@@ -190,8 +190,9 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
     if frame_count == 0 || frame_count > MAX_FRAMES {
         return Err(format!("unsupported Aseprite frame count {}", frame_count));
     }
-    let total = (width as usize) * (height as usize) * frame_count;
-    if total > MAX_TOTAL_PIXELS {
+    // u64 so the budget cannot wrap on 32-bit targets such as wasm32.
+    let total = width as u64 * height as u64 * frame_count as u64;
+    if total > MAX_TOTAL_PIXELS as u64 {
         return Err(format!(
             "the Aseprite file is too large to import: {} frames of {}x{} is {} pixels, over the {} limit",
             frame_count, width, height, total, MAX_TOTAL_PIXELS
@@ -214,7 +215,7 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
     let mut durations: Vec<u32> = Vec::with_capacity(frame_count);
     let mut frame_palettes: Vec<Vec<[u8; 4]>> = Vec::with_capacity(frame_count);
     // Decoded cel bytes so far, bounded so many small cels cannot add up.
-    let mut cel_bytes: usize = 0;
+    let mut cel_bytes: u64 = 0;
 
     for frame_index in 0..frame_count {
         let frame_start = r.pos;
@@ -285,12 +286,13 @@ pub fn decode(bytes: &[u8]) -> Result<AsepriteFile, String> {
                         0 | 2 => {
                             let w = c.u16()? as u32;
                             let h = c.u16()? as u32;
-                            let expected = (w as usize) * (h as usize) * bpp;
-                            if (w as usize) * (h as usize) > MAX_PIXELS {
+                            // Check the dimensions in u64 before any usize product.
+                            if w as u64 * h as u64 > MAX_PIXELS as u64 {
                                 return Err(format!("frame {}: a cel is too large", frame_index));
                             }
-                            cel_bytes += expected;
-                            if cel_bytes > MAX_TOTAL_PIXELS * 4 {
+                            let expected = (w as usize) * (h as usize) * bpp;
+                            cel_bytes += expected as u64;
+                            if cel_bytes > MAX_TOTAL_PIXELS as u64 * 4 {
                                 return Err(format!(
                                     "frame {}: the cels hold more pixel data than the import limit",
                                     frame_index
@@ -780,6 +782,22 @@ mod tests {
         let err = decode(&header).unwrap_err();
         assert!(err.contains("too large to import"), "{err}");
         assert!(err.contains("4096 frames of 4096x4096"), "{err}");
+    }
+
+    #[test]
+    fn test_decode_budget_does_not_wrap_at_2_pow_32() {
+        // 4096x4096x256 is exactly 2^32 pixels, which wraps to 0 in a 32-bit
+        // usize. The u64 budget must still refuse it.
+        let mut header = vec![0u8; 128];
+        header[4..6].copy_from_slice(&HEADER_MAGIC.to_le_bytes());
+        header[6..8].copy_from_slice(&256u16.to_le_bytes());
+        header[8..10].copy_from_slice(&4096u16.to_le_bytes());
+        header[10..12].copy_from_slice(&4096u16.to_le_bytes());
+        header[12..14].copy_from_slice(&32u16.to_le_bytes());
+        let err = decode(&header).unwrap_err();
+        assert!(err.contains("4294967296 pixels"), "{err}");
+        assert_eq!(4096u64 * 4096 * 256, 1u64 << 32);
+        assert_eq!((4096u32.wrapping_mul(4096)).wrapping_mul(256), 0);
     }
 
     #[test]
