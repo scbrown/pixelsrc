@@ -277,9 +277,23 @@ pub fn rasterize_region(
         }
         pixels = union(&sub_regions);
     } else if let Some(base_region) = &region.base {
-        // Subtract operation: base - subtract
-        let base_pixels =
+        // Base operation, in order: base, then intersect, then subtract.
+        let mut base_pixels =
             rasterize_region(base_region, all_regions, canvas_width, canvas_height, warnings);
+
+        if let Some(intersect_regions) = &region.intersect {
+            let mut intersect_sets = vec![base_pixels];
+            for sub_region in intersect_regions {
+                intersect_sets.push(rasterize_region(
+                    sub_region,
+                    all_regions,
+                    canvas_width,
+                    canvas_height,
+                    warnings,
+                ));
+            }
+            base_pixels = intersect(&intersect_sets);
+        }
 
         if let Some(subtract_regions) = &region.subtract {
             let mut subtract_sets = Vec::new();
@@ -375,6 +389,58 @@ pub fn ignored_modifiers(region: &RegionDef) -> Vec<&'static str> {
         if region.offset_alternate.is_some() {
             fields.push("offset-alternate");
         }
+    }
+    fields.extend(ignored_operations(region));
+    fields
+}
+
+/// Compound operations `rasterize_region` never reaches for this region.
+///
+/// A shape field wins over every compound operation, `union` wins over
+/// `base`/`intersect`/`subtract`, and `subtract` only applies to a `base`.
+fn ignored_operations(region: &RegionDef) -> Vec<&'static str> {
+    let has_shape = matches!(region.from, Some(crate::models::RegionFrom::Region(_)))
+        || region.points.is_some()
+        || region.line.is_some()
+        || region.polyline.is_some()
+        || region.rect.is_some()
+        || region.stroke.is_some()
+        || region.ellipse.is_some()
+        || region.circle.is_some()
+        || region.ring.is_some()
+        || region.arc.is_some()
+        || region.polygon.is_some()
+        || region.path.is_some()
+        || region.fill.is_some()
+        || region.inset.is_some()
+        || region.auto_shadow.is_some()
+        || region.auto_outline.is_some();
+    let mut fields = Vec::new();
+    if has_shape {
+        if region.union.is_some() {
+            fields.push("union alongside a shape");
+        }
+        if region.base.is_some() {
+            fields.push("base alongside a shape");
+        }
+        if region.intersect.is_some() {
+            fields.push("intersect alongside a shape");
+        }
+        if region.subtract.is_some() {
+            fields.push("subtract alongside a shape");
+        }
+    } else if region.union.is_some() {
+        if region.base.is_some() {
+            fields.push("base alongside union");
+        }
+        if region.intersect.is_some() {
+            fields.push("intersect alongside union");
+        }
+        if region.subtract.is_some() {
+            fields.push("subtract alongside union");
+        }
+    } else if region.base.is_none() && region.subtract.is_some() {
+        fields.push("subtract without base");
     }
     fields
 }
@@ -880,6 +946,108 @@ mod tests {
         let jitter: RegionDef =
             serde_json::from_value(serde_json::json!({"rect":[0,0,1,1],"seed":42})).unwrap();
         assert_eq!(serde_json::to_value(jitter).unwrap()["seed"], 42);
+    }
+
+    /// Rasterize one `body` region on a 16x16 canvas.
+    fn body_pixels(body: serde_json::Value) -> (HashSet<(i32, i32)>, Vec<Warning>) {
+        let regions = indexmap::IndexMap::from([(
+            "body".to_string(),
+            serde_json::from_value::<RegionDef>(body).unwrap(),
+        )]);
+        let mut warnings = Vec::new();
+        let mut raster = rasterize_regions(&regions, 16, 16, &mut warnings);
+        (raster.remove("body").unwrap(), warnings)
+    }
+
+    fn rect_pixels(x: i32, y: i32, w: i32, h: i32) -> HashSet<(i32, i32)> {
+        (x..x + w).flat_map(|px| (y..y + h).map(move |py| (px, py))).collect()
+    }
+
+    #[test]
+    fn test_base_with_intersect_keeps_only_the_overlap() {
+        let (pixels, warnings) = body_pixels(serde_json::json!({
+            "base": {"rect": [0, 0, 6, 6]},
+            "intersect": [{"rect": [3, 3, 6, 6]}]
+        }));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(pixels, rect_pixels(3, 3, 3, 3));
+    }
+
+    #[test]
+    fn test_base_with_multiple_intersects_keeps_the_common_overlap() {
+        let (pixels, warnings) = body_pixels(serde_json::json!({
+            "base": {"rect": [0, 0, 8, 8]},
+            "intersect": [{"rect": [2, 0, 8, 8]}, {"rect": [0, 4, 8, 8]}]
+        }));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(pixels, rect_pixels(2, 4, 6, 4));
+    }
+
+    #[test]
+    fn test_base_intersect_then_subtract() {
+        let (pixels, warnings) = body_pixels(serde_json::json!({
+            "base": {"rect": [0, 0, 6, 6]},
+            "intersect": [{"rect": [2, 2, 6, 6]}],
+            "subtract": [{"rect": [3, 3, 1, 1]}]
+        }));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let mut expected = rect_pixels(2, 2, 4, 4);
+        expected.remove(&(3, 3));
+        assert_eq!(pixels, expected);
+    }
+
+    #[test]
+    fn test_base_with_subtract_only_is_unchanged() {
+        let (pixels, warnings) = body_pixels(serde_json::json!({
+            "base": {"rect": [0, 0, 4, 4]},
+            "subtract": [{"rect": [0, 0, 2, 4]}]
+        }));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(pixels, rect_pixels(2, 0, 2, 4));
+    }
+
+    #[test]
+    fn test_intersect_without_base_is_unchanged() {
+        let (pixels, warnings) = body_pixels(serde_json::json!({
+            "intersect": [{"rect": [0, 0, 6, 6]}, {"rect": [3, 3, 6, 6]}]
+        }));
+        assert!(warnings.is_empty(), "{warnings:?}");
+        assert_eq!(pixels, rect_pixels(3, 3, 3, 3));
+    }
+
+    #[test]
+    fn test_dropped_compound_operations_are_reported() {
+        let region = |v: serde_json::Value| serde_json::from_value::<RegionDef>(v).unwrap();
+        assert_eq!(
+            ignored_modifiers(&region(serde_json::json!({"subtract": [{"rect": [0, 0, 1, 1]}]}))),
+            vec!["subtract without base"]
+        );
+        assert_eq!(
+            ignored_modifiers(&region(serde_json::json!({
+                "union": [{"rect": [0, 0, 1, 1]}],
+                "intersect": [{"rect": [0, 0, 1, 1]}]
+            }))),
+            vec!["intersect alongside union"]
+        );
+        assert_eq!(
+            ignored_modifiers(&region(serde_json::json!({
+                "rect": [0, 0, 2, 2],
+                "base": {"rect": [0, 0, 1, 1]}
+            }))),
+            vec!["base alongside a shape"]
+        );
+        for used in [
+            serde_json::json!({"base": {"rect": [0, 0, 2, 2]}, "intersect": [{"rect": [0, 0, 1, 1]}], "subtract": [{"rect": [0, 0, 1, 1]}]}),
+            serde_json::json!({"intersect": [{"rect": [0, 0, 1, 1]}]}),
+            serde_json::json!({"union": [{"rect": [0, 0, 1, 1]}]}),
+        ] {
+            assert!(ignored_modifiers(&region(used.clone())).is_empty(), "{used}");
+        }
+        let (_, warnings) = body_pixels(serde_json::json!({"subtract": [{"rect": [0, 0, 1, 1]}]}));
+        assert!(
+            warnings.iter().any(|w| w.message.contains("'subtract without base'")),
+            "{warnings:?}"
+        );
     }
 
     #[test]
