@@ -133,6 +133,19 @@ fn unsupported_region_fields_warn_and_fail_strict_validation() {
     assert!(stderr.contains("Region field 'spacing' is not supported and was ignored"), "{stderr}");
 }
 
+#[test]
+fn base_intersect_renders_the_overlap_and_dropped_operations_warn() {
+    let source = sprite([16, 16], "a:{base:{rect:[0,0,6,6]},intersect:[{rect:[3,3,6,6]}],z:0}");
+    assert_eq!(opaque(&render(&source), RED).len(), 9, "only the 3x3 overlap");
+    let (_, stdout) = validate(&source);
+    assert!(!stdout.contains("ignored at render"), "base + intersect is supported: {stdout}");
+
+    let dropped = sprite([8, 8], "a:{subtract:[{rect:[0,0,2,2]}],z:0}");
+    let (ok, stdout) = validate(&dropped);
+    assert!(!ok, "strict validation fails: {stdout}");
+    assert!(stdout.contains("Region a uses subtract without base"), "{stdout}");
+}
+
 /// The red pixels of `image` as rows of `#` (painted) and `.` (not painted).
 fn grid(image: &image::RgbaImage) -> String {
     let mut out = String::new();
