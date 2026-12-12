@@ -226,17 +226,17 @@ pxl render sprite.pxl --antialias hq2x --no-semantic-aa
 | `--aa-strength <0.0-1.0>` | Smoothing intensity |
 | `--anchor-mode <mode>` | preserve, reduce, or normal |
 | `--no-semantic-aa` | Disable semantic-aware processing |
-| `--no-gradient-shadows` | Disable gradient smoothing |
+| `--gradient-shadows` | Enable gradient smoothing for shadow/highlight transitions |
 
 ### Build Command
 
 ```bash
-# Build all with default AA settings from pxl.toml
+# Build all with the AA settings from pxl.toml
 pxl build
-
-# Override AA for this build
-pxl build --antialias hq4x
 ```
+
+`pxl build` takes its antialiasing settings from `pxl.toml` only; to change
+them for a build, edit the `[defaults]` or per-atlas `antialias` entries.
 
 ## Semantic Integration
 

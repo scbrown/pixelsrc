@@ -16,13 +16,13 @@ Reference a built-in palette with the `@` prefix:
 List available palettes:
 
 ```bash
-pxl palettes
+pxl palettes list
 ```
 
 Show palette colors:
 
 ```bash
-pxl palettes --show gameboy
+pxl palettes show gameboy
 ```
 
 ## Available Palettes

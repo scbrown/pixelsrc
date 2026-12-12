@@ -67,13 +67,13 @@ pxl prompts tileset > tileset-prompt.txt
 
 ```bash
 # After generating sprite, preview in terminal
-pxl show sprite.pxl -s character
+pxl show sprite.pxl --sprite character
 
-# View with coordinates for debugging
-pxl grid sprite.pxl -s character
+# Query tokens by coordinate for debugging
+pxl mask sprite.pxl --sprite character --region 0,0,8,8
 
 # Get structural breakdown
-pxl explain sprite.pxl -s character
+pxl explain sprite.pxl --name character
 ```
 
 ## Sample Template Output

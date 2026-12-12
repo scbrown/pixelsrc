@@ -78,7 +78,7 @@ pxl render hero.pxl -o dist/hero.png
 Build all sprites in a directory:
 
 ```bash
-pxl build src/ -o dist/
+pxl build --src src/ -o dist/
 ```
 
 This renders all sprites and animations to the output directory.
@@ -110,7 +110,7 @@ format = "json"
 Auto-rebuild on changes:
 
 ```bash
-pxl build src/ -o dist/ --watch
+pxl build --src src/ -o dist/ --watch
 ```
 
 ## Formatting
@@ -163,7 +163,7 @@ jobs:
         run: pxl validate src/ --strict
 
       - name: Build assets
-        run: pxl build src/ -o dist/
+        run: pxl build --src src/ -o dist/
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v4

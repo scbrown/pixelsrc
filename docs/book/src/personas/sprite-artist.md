@@ -158,7 +158,7 @@ Use `--scale 1` for pixel-perfect output, then scale in your game engine.
 ### Preview Before Export
 
 ```bash
-pxl show hero.pxl --name hero_idle
+pxl show hero.pxl --sprite hero_idle
 ```
 
 ### Validation

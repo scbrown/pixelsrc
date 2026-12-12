@@ -494,25 +494,13 @@ pxl build --composition title
 
 ## Game Engine Integration
 
-Export to Unity, Godot, Tiled, and CSS formats.
+Export to Tiled and CSS formats.
 
-**Depends on:** Phase 3 (Animation) complete
-
-### Unity Export
-
-Export Unity-compatible spritesheet with metadata.
-
-- Generate spritesheet PNG
-- Generate `.meta` file with slice data
-- Correct pivot points and borders
-
-### Godot Export
-
-Export Godot resource files.
-
-- Generate `.tres` SpriteFrames resource
-- Animation data included
-- Correct frame references
+**Shipped:** Unity and Godot export are done and are no longer backlog items.
+`pxl render --format atlas-unity` and `--format atlas-godot` write engine
+metadata next to the packed atlas (also `atlas`, `atlas-aseprite` and
+`atlas-libgdx`), and `pxl build` atlas targets in `pxl.toml` can write a
+Godot 4 TileSet. See [Atlas Formats](book/src/exports/atlas.md).
 
 ### Tiled Export
 
@@ -532,22 +520,19 @@ Export CSS sprite format.
 
 ### Export CLI
 
-Add export CLI options:
+Exports ship as `pxl render --format <name>` values rather than a separate
+`pxl export` command; Tiled and CSS would be new `--format` values:
 
 ```
-pxl export unity input.jsonl -o output/
-pxl export godot input.jsonl -o output/
-pxl export tiled input.jsonl -o output/
-pxl export css input.jsonl -o output/
+pxl render input.pxl --format tiled -o output/
+pxl render input.pxl --format css -o output/
 ```
 
 ### Dependency Graph
 
 ```
-Phase 3 complete
+Atlas packing (shipped)
      │
-     ├── Unity Export ────┐
-     ├── Godot Export ────┼── Export CLI
-     ├── Tiled Export ────┤
-     └── CSS Export ──────┘
+     ├── Tiled Export ────┐
+     └── CSS Export ──────┴── new --format values
 ```

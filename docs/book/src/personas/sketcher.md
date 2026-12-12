@@ -97,7 +97,7 @@ Keep multiple sprites in a single file:
 Show a specific one:
 
 ```bash
-pxl show sketch.pxl --name idea_v2
+pxl show sketch.pxl --sprite idea_v2
 ```
 
 ### Don't Worry About Mistakes
