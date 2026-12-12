@@ -26,10 +26,11 @@ Pixelsrc was designed with AI generation in mind:
 Pixelsrc includes optimized system prompts:
 
 ```bash
-pxl prompts show sprite
+pxl prompts character
 ```
 
-This displays a prompt tuned for sprite generation. Copy it into your AI conversation.
+This displays a prompt tuned for character sprite generation (run `pxl prompts`
+to list the other templates). Copy it into your AI conversation.
 
 ### List Available Prompts
 
@@ -276,10 +277,12 @@ This outputs suggestions the AI can understand and act on.
 ### Prime Your Conversation
 
 ```bash
-pxl prime sprite.pxl
+pxl prime --brief
+pxl explain sprite.pxl
 ```
 
-Generates context about the file that helps AI understand existing work.
+`pxl prime` prints a condensed format guide, and `pxl explain` describes the
+objects in your file, so the AI understands the format and your existing work.
 
 ## Best Practices
 

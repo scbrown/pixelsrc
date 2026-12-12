@@ -114,9 +114,42 @@ fn extract(file: &Path) -> Vec<Example> {
     out
 }
 
+/// Rewrite usage placeholders so they parse as ordinary arguments: `<name>`
+/// becomes a value and optional `[OPTIONS]`-style groups are dropped.
+fn fill_placeholders(cmd: &str) -> String {
+    let mut out = String::new();
+    let mut rest = cmd;
+    while let Some(c) = rest.chars().next() {
+        let close = match c {
+            '<' => '>',
+            '[' => ']',
+            _ => {
+                out.push(c);
+                rest = &rest[c.len_utf8()..];
+                continue;
+            }
+        };
+        let at_word_start = out.is_empty() || out.ends_with(' ') || out.ends_with('=');
+        match rest.find(close) {
+            Some(end) if at_word_start && !rest[1..end].contains(' ') && end > 1 => {
+                if c == '<' {
+                    out.push('1');
+                }
+                rest = &rest[end + 1..];
+            }
+            _ => {
+                out.push(c);
+                rest = &rest[1..];
+            }
+        }
+    }
+    out
+}
+
 /// Split a command line into words, honoring simple quoting, and stop at the
 /// first shell operator, redirection, or comment.
 fn words(cmd: &str) -> Vec<String> {
+    let cmd = fill_placeholders(cmd);
     let mut words = Vec::new();
     let mut cur = String::new();
     let mut quote: Option<char> = None;
@@ -170,6 +203,11 @@ fn rejection(cmd: &str) -> Option<String> {
         return None;
     }
     let err = Cli::command().try_get_matches_from(&argv).err()?;
+    // Prose like "the way `pxl render --sprite` does" names a flag without
+    // its value; that is not a broken command.
+    if err.kind() == ErrorKind::InvalidValue && argv.last().is_some_and(|w| w.starts_with('-')) {
+        return None;
+    }
     match err.kind() {
         ErrorKind::UnknownArgument | ErrorKind::InvalidSubcommand | ErrorKind::InvalidValue => {
             let msg = err.to_string();
@@ -224,4 +262,8 @@ fn guard_rejects_unknown_flags_and_subcommands() {
     assert_eq!(words("pxl validate a.pxl 2>&1"), ["pxl", "validate", "a.pxl"]);
     assert!(rejection("pxl show a.pxl --animation walk --frame $i").is_none());
     assert!(rejection("pxl palettes show gameboy").is_none());
+    assert!(rejection("pxl build [OPTIONS]").is_none());
+    assert!(rejection("pxl render -c <name>").is_none());
+    assert!(rejection("pxl render --sprite").is_none());
+    assert!(rejection("pxl build src/ -o dist/").is_some());
 }
