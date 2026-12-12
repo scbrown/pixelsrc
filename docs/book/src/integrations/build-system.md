@@ -364,10 +364,11 @@ project/
 
 ## Shared Palettes
 
-Use the `--include` flag to share palettes across sprites:
+Pass the shared palette file before the sprites that use it; inputs are loaded
+in argument order:
 
 ```bash
-pxl render sprite.pxl --include palettes/shared.pxl -o output.png
+pxl render palettes/shared.pxl sprite.pxl -o output.png
 ```
 
 Or reference palettes by path in your source files using the `includes` field.
@@ -401,7 +402,7 @@ pxl render animation.pxl -o output.gif
 pxl render sprites.pxl -o sheet.png --spritesheet
 
 # Terminal preview
-pxl render sprite.pxl --terminal
+pxl show sprite.pxl
 ```
 
 ## Error Handling in Scripts

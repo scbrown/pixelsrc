@@ -122,7 +122,7 @@ pxl validate --json sprite.pxl | jq '.errors'
 cat sprite.pxl | pxl validate --stdin
 
 # Validate generated content
-pxl sketch -n test < input.txt | pxl validate --stdin
+pxl scaffold sprite --name test --size 16x16 | pxl validate --stdin
 ```
 
 ## Exit Codes

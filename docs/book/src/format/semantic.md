@@ -162,14 +162,6 @@ relationships: {
 
 ## Usage in CLI
 
-### Show Roles
-
-Display role annotations on a sprite:
-
-```bash
-pxl show sprite.pxl --roles
-```
-
 ### Validate Relationships
 
 Check that all relationships are satisfied:

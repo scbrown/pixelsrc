@@ -241,7 +241,7 @@ pxl validate sprite.pxl
 
 ```bash
 # Auto-format fixes many issues
-pxl fmt broken.pxl -o fixed.pxl
+pxl fmt --stdout broken.pxl > fixed.pxl
 
 # Lenient render shows warnings but produces output
 pxl render broken.pxl -o output.png

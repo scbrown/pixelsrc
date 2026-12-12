@@ -107,23 +107,20 @@ Save onion skin preview to file:
 pxl show sprite.pxl --animation walk --frame 3 --onion 2 -o preview.png
 ```
 
-## Coordinate Grid
+## Pixel Coordinates
 
-Use `pxl grid` to display with row/column coordinates:
+`pxl show` has no coordinate overlay. Use [`pxl mask`](../cli/mask.md) to
+query a sprite by coordinate instead:
 
 ```bash
-pxl grid sprite.pxl --sprite hero
-```
+# Token at column 2, row 3
+pxl mask sprite.pxl --sprite hero --sample 2,3
 
-Output:
+# Tokens in a 4x4 rectangle starting at (0,0)
+pxl mask sprite.pxl --sprite hero --region 0,0,4,4
 
-```
-     0  1  2  3
-   ┌────────────
- 0 │ _  _  _  _
- 1 │ _  r  r  _
- 2 │ r  r  r  r
- 3 │ _  r  r  _
+# Bounding box of a token
+pxl mask sprite.pxl --sprite hero --bounds "{skin}"
 ```
 
 Useful for:
@@ -161,25 +158,6 @@ Legend:
   o = outline           (#000000)
 ```
 
-## Inline View
-
-Expand tokens with aligned spacing:
-
-```bash
-pxl inline sprite.pxl --sprite hero
-```
-
-Output:
-
-```
-{_}    {_}    {skin} {skin} {_}    {_}
-{_}    {skin} {skin} {skin} {skin} {_}
-{skin} {skin} {hair} {hair} {skin} {skin}
-{_}    {skin} {skin} {skin} {skin} {_}
-```
-
-Useful for copy-pasting and editing grid rows.
-
 ## Examples
 
 ### Quick Preview During Development
@@ -215,9 +193,8 @@ pxl show character.pxl \
 ### Debug Pixel Positions
 
 ```bash
-# Get coordinates for a specific pixel
-pxl grid sprite.pxl --sprite hero
-# Then reference in code: pixel at row 2, column 3
+# Find every coordinate of a token
+pxl mask sprite.pxl --sprite hero --query "{eye}"
 ```
 
 ## Limitations
