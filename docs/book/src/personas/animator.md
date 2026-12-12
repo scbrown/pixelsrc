@@ -150,21 +150,22 @@ A classic 4-frame coin rotation:
 Preview in terminal:
 
 ```bash
-pxl show coin.pxl --name coin_spin
+pxl show coin.pxl --animation coin_spin
 ```
 
-The animation plays in your terminal using ANSI colors.
+This prints a frame in your terminal using ANSI colors. Step through frames with
+`--frame N` and add onion skinning with `--onion 1`.
 
 ## Export to GIF
 
 ```bash
-pxl render coin.pxl --name coin_spin -o coin.gif
+pxl render coin.pxl --animation coin_spin --gif -o coin.gif
 ```
 
 For scaled output:
 
 ```bash
-pxl render coin.pxl --name coin_spin -o coin.gif --scale 4
+pxl render coin.pxl --animation coin_spin --gif -o coin.gif --scale 4
 ```
 
 ## Timing Tips

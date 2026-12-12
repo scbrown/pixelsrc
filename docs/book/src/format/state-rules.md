@@ -239,25 +239,24 @@ Adjust transparency.
 
 ### Applying State Rules
 
-State rules are applied at render time. The runtime determines which state classes are active and applies matching rules.
+State rules are applied at runtime: the host (a game engine or web page) decides
+which state classes are active and applies the matching rules. `pxl render` has
+no state flag and renders sprites in their base state. The CLI checks state
+rules with `pxl validate` and describes them with `pxl explain`:
 
 ```bash
-# Render with state class
-pxl render sprite.pxl --state damaged -o damaged.png
-
-# Multiple states
-pxl render sprite.pxl --state "damaged poisoned" -o hurt.png
+pxl validate sprite.pxl
+pxl explain sprite.pxl --name combat
 ```
 
 ### Pre-rendering States
 
-For game engines, you can pre-render all states:
+To ship a state as its own image, define it as a [variant](variant.md) of the
+sprite and render that variant by name:
 
 ```bash
-pxl render sprite.pxl --all-states -o sprites/
+pxl render sprite.pxl --sprite hero_damaged -o damaged.png
 ```
-
-This creates separate output files for each state combination.
 
 ### Referencing State Rules
 

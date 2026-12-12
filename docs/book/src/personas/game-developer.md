@@ -64,10 +64,10 @@ This arranges sprites in a grid and generates metadata.
 
 ### With Metadata
 
-Generate JSON atlas alongside the PNG:
+Pack sprites into a texture atlas with a JSON metadata file alongside the PNG:
 
 ```bash
-pxl render characters.pxl -o characters.png --spritesheet --atlas json
+pxl render characters.pxl -o characters.png --format atlas
 ```
 
 Output:
@@ -80,14 +80,18 @@ Pixelsrc supports common game engine formats:
 
 ```bash
 # Generic JSON (works with most engines)
-pxl render sprites.pxl -o atlas.png --spritesheet --atlas json
+pxl render sprites.pxl -o atlas.png --format atlas
 
-# Aseprite format
-pxl render sprites.pxl -o atlas.png --spritesheet --atlas aseprite
+# Aseprite JSON
+pxl render sprites.pxl -o atlas.png --format atlas-aseprite
 
-# TexturePacker format
-pxl render sprites.pxl -o atlas.png --spritesheet --atlas texturepacker
+# Godot, Unity and libGDX
+pxl render sprites.pxl -o atlas.png --format atlas-godot
+pxl render sprites.pxl -o atlas.png --format atlas-unity
+pxl render sprites.pxl -o atlas.png --format atlas-libgdx
 ```
+
+See [Atlas Formats](../exports/atlas.md) for each format's output files.
 
 ## Atlas JSON Structure
 
@@ -183,19 +187,19 @@ end
 
 ## Spritesheet Options
 
-### Grid Configuration
+### Atlas Packing
 
-Control sprite arrangement:
+Control how sprites are packed into an atlas:
 
 ```bash
-# Fixed columns
-pxl render sprites.pxl -o sheet.png --spritesheet --columns 8
+# Limit the atlas size (extra pages are generated if needed)
+pxl render sprites.pxl -o sheet.png --format atlas --max-size 512x512
 
 # With padding between sprites
-pxl render sprites.pxl -o sheet.png --spritesheet --padding 2
+pxl render sprites.pxl -o sheet.png --format atlas --padding 2
 
 # Power-of-two dimensions (GPU friendly)
-pxl render sprites.pxl -o sheet.png --spritesheet --pot
+pxl render sprites.pxl -o sheet.png --format atlas --power-of-two
 ```
 
 ### Scaling
@@ -256,10 +260,11 @@ class AnimatedSprite {
 
 ### Watch and Rebuild
 
-During development, auto-rebuild on changes:
+During development, auto-rebuild on changes (targets, including atlases,
+come from `pxl.toml`):
 
 ```bash
-pxl build src/ -o assets/ --watch --spritesheet
+pxl build --src src/ -o assets/ --watch
 ```
 
 ### Multiple Spritesheets
@@ -267,9 +272,9 @@ pxl build src/ -o assets/ --watch --spritesheet
 Organize by category for memory management:
 
 ```bash
-pxl render src/characters/*.pxl -o assets/characters.png --spritesheet --atlas json
-pxl render src/items/*.pxl -o assets/items.png --spritesheet --atlas json
-pxl render src/ui/*.pxl -o assets/ui.png --spritesheet --atlas json
+pxl render src/characters/*.pxl -o assets/characters.png --format atlas
+pxl render src/items/*.pxl -o assets/items.png --format atlas
+pxl render src/ui/*.pxl -o assets/ui.png --format atlas
 ```
 
 ## Best Practices
