@@ -126,9 +126,9 @@ fn extract(file: &Path, src: &str) -> Vec<Example> {
             }
             let (start, mut cmd) = pending.take().unwrap_or((lineno, String::new()));
             let body = if cmd.is_empty() { strip_prompt(raw) } else { raw.trim_start() };
-            cmd.push_str(body.trim_end());
-            // Ask the shell scanner, not the last character: a backslash in a
-            // comment or an escaped `\\` does not continue the command.
+            // Scan the line as written: a backslash in a comment, an escaped
+            // `\\`, or one followed by a space (`\ `) does not continue it.
+            cmd.push_str(body);
             if shell_line(&cmd).continues {
                 cmd.pop();
                 let joined = cmd.trim_end().to_string();
@@ -335,19 +335,30 @@ fn guard_continues_only_on_an_unescaped_backslash() {
 pxl validate --bad-flag
 echo \\
 pxl show --bad-flag
+echo \<SP>
+pxl explain --bad-flag
 pxl render a.pxl \
     --scale 2
 ```
-"#;
-    let examples = extract(Path::new("example.md"), src);
+"#
+    .replace("<SP>", " ");
+    let examples = extract(Path::new("example.md"), &src);
     let texts: Vec<&str> = examples.iter().map(|e| e.text.as_str()).collect();
     assert_eq!(
         texts,
-        ["pxl validate --bad-flag", "pxl show --bad-flag", "pxl render a.pxl --scale 2"]
+        [
+            "pxl validate --bad-flag",
+            "pxl show --bad-flag",
+            "pxl explain --bad-flag",
+            "pxl render a.pxl --scale 2"
+        ]
     );
+    assert!(src.contains("echo \\ \n"), "the escaped-space line keeps its trailing space");
     assert_eq!(examples[0].line, 3);
     assert_eq!(examples[1].line, 5);
-    assert_eq!(examples[2].line, 6);
-    assert!(rejection(&examples[0].text).is_some());
-    assert!(rejection(&examples[1].text).is_some());
+    assert_eq!(examples[2].line, 7);
+    assert_eq!(examples[3].line, 8);
+    for ex in &examples[..3] {
+        assert!(rejection(&ex.text).is_some(), "{}", ex.text);
+    }
 }
