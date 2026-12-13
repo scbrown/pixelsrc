@@ -49,25 +49,35 @@ fn strip_prompt(line: &str) -> &str {
     t.strip_prefix("$ ").unwrap_or(t)
 }
 
-/// Split a shell line into pipeline stages, ignoring pipes inside quotes.
-/// Scanning stops at an unquoted `#` that starts a word (a shell comment);
-/// the second value reports whether one was found.
-fn shell_stages(cmd: &str) -> (Vec<&str>, bool) {
+/// One shell line split into pipeline stages, ignoring pipes inside quotes.
+/// Scanning stops at an unquoted `#` that starts a word (a shell comment).
+struct ShellLine<'a> {
+    stages: Vec<&'a str>,
+    /// An unescaped backslash outside single quotes ends the line, so the
+    /// command continues on the next line. A backslash in a comment, inside
+    /// single quotes, or itself escaped (`\\`) does not continue it.
+    continues: bool,
+}
+
+fn shell_line(cmd: &str) -> ShellLine<'_> {
     let mut stages = Vec::new();
     let mut start = 0;
     let mut quote = None;
+    let mut continues = false;
     let mut chars = cmd.char_indices();
     while let Some((i, c)) = chars.next() {
         match c {
             '\\' if quote != Some('\'') => {
-                chars.next();
+                if chars.next().is_none() {
+                    continues = true;
+                }
             }
             q if quote == Some(q) => quote = None,
             _ if quote.is_some() => continue,
             '\'' | '"' => quote = Some(c),
             '#' if i == start || cmd[..i].ends_with(char::is_whitespace) => {
                 stages.push(&cmd[start..i]);
-                return (stages, true);
+                return ShellLine { stages, continues: false };
             }
             '|' => {
                 stages.push(&cmd[start..i]);
@@ -77,12 +87,12 @@ fn shell_stages(cmd: &str) -> (Vec<&str>, bool) {
         }
     }
     stages.push(&cmd[start..]);
-    (stages, false)
+    ShellLine { stages, continues }
 }
 
 /// Collect each pxl stage, ignoring pipes inside quoted arguments and comments.
 fn collect_commands(out: &mut Vec<Example>, file: &Path, line: usize, cmd: &str) {
-    for stage in shell_stages(cmd).0 {
+    for stage in shell_line(cmd).stages {
         let stage = stage.trim();
         if stage.starts_with("pxl ") {
             out.push(Example { file: file.to_path_buf(), line, text: stage.to_string() });
@@ -116,16 +126,15 @@ fn extract(file: &Path, src: &str) -> Vec<Example> {
             }
             let (start, mut cmd) = pending.take().unwrap_or((lineno, String::new()));
             let body = if cmd.is_empty() { strip_prompt(raw) } else { raw.trim_start() };
-            cmd.push_str(body);
-            // A trailing backslash inside a comment does not continue the
-            // command, so look for a comment before deciding to continue.
-            let commented = shell_stages(&cmd).1;
-            match cmd.trim_end().strip_suffix('\\') {
-                Some(rest) if !commented => {
-                    let rest = rest.trim_end().to_string();
-                    pending = Some((start, rest + " "));
-                }
-                _ => collect_commands(&mut out, file, start, &cmd),
+            cmd.push_str(body.trim_end());
+            // Ask the shell scanner, not the last character: a backslash in a
+            // comment or an escaped `\\` does not continue the command.
+            if shell_line(&cmd).continues {
+                cmd.pop();
+                let joined = cmd.trim_end().to_string();
+                pending = Some((start, joined + " "));
+            } else {
+                collect_commands(&mut out, file, start, &cmd);
             }
         } else {
             for span in raw.split('`').skip(1).step_by(2) {
@@ -320,18 +329,25 @@ fn guard_rejects_conflicts_and_invalid_values() {
 }
 
 #[test]
-fn guard_does_not_continue_a_comment_into_the_next_command() {
+fn guard_continues_only_on_an_unescaped_backslash() {
     let src = r#"```bash
 # render the sheet \
 pxl validate --bad-flag
+echo \\
+pxl show --bad-flag
 pxl render a.pxl \
     --scale 2
 ```
 "#;
     let examples = extract(Path::new("example.md"), src);
     let texts: Vec<&str> = examples.iter().map(|e| e.text.as_str()).collect();
-    assert_eq!(texts, ["pxl validate --bad-flag", "pxl render a.pxl --scale 2"]);
+    assert_eq!(
+        texts,
+        ["pxl validate --bad-flag", "pxl show --bad-flag", "pxl render a.pxl --scale 2"]
+    );
     assert_eq!(examples[0].line, 3);
-    assert_eq!(examples[1].line, 4);
+    assert_eq!(examples[1].line, 5);
+    assert_eq!(examples[2].line, 6);
     assert!(rejection(&examples[0].text).is_some());
+    assert!(rejection(&examples[1].text).is_some());
 }
