@@ -49,8 +49,11 @@ fn strip_prompt(line: &str) -> &str {
     t.strip_prefix("$ ").unwrap_or(t)
 }
 
-/// Collect each pxl stage, ignoring pipes inside quoted arguments and comments.
-fn collect_commands(out: &mut Vec<Example>, file: &Path, line: usize, cmd: &str) {
+/// Split a shell line into pipeline stages, ignoring pipes inside quotes.
+/// Scanning stops at an unquoted `#` that starts a word (a shell comment);
+/// the second value reports whether one was found.
+fn shell_stages(cmd: &str) -> (Vec<&str>, bool) {
+    let mut stages = Vec::new();
     let mut start = 0;
     let mut quote = None;
     let mut chars = cmd.char_indices();
@@ -62,20 +65,28 @@ fn collect_commands(out: &mut Vec<Example>, file: &Path, line: usize, cmd: &str)
             q if quote == Some(q) => quote = None,
             _ if quote.is_some() => continue,
             '\'' | '"' => quote = Some(c),
-            '#' if i == start || cmd[..i].ends_with(char::is_whitespace) => break,
+            '#' if i == start || cmd[..i].ends_with(char::is_whitespace) => {
+                stages.push(&cmd[start..i]);
+                return (stages, true);
+            }
             '|' => {
-                let stage = cmd[start..i].trim();
-                if stage.starts_with("pxl ") {
-                    out.push(Example { file: file.to_path_buf(), line, text: stage.to_string() });
-                }
+                stages.push(&cmd[start..i]);
                 start = i + 1;
             }
             _ => {}
         }
     }
-    let stage = cmd[start..].trim();
-    if stage.starts_with("pxl ") {
-        out.push(Example { file: file.to_path_buf(), line, text: stage.to_string() });
+    stages.push(&cmd[start..]);
+    (stages, false)
+}
+
+/// Collect each pxl stage, ignoring pipes inside quoted arguments and comments.
+fn collect_commands(out: &mut Vec<Example>, file: &Path, line: usize, cmd: &str) {
+    for stage in shell_stages(cmd).0 {
+        let stage = stage.trim();
+        if stage.starts_with("pxl ") {
+            out.push(Example { file: file.to_path_buf(), line, text: stage.to_string() });
+        }
     }
 }
 
@@ -105,13 +116,16 @@ fn extract(file: &Path, src: &str) -> Vec<Example> {
             }
             let (start, mut cmd) = pending.take().unwrap_or((lineno, String::new()));
             let body = if cmd.is_empty() { strip_prompt(raw) } else { raw.trim_start() };
-            if let Some(rest) = body.trim_end().strip_suffix('\\') {
-                cmd.push_str(rest);
-                cmd.push(' ');
-                pending = Some((start, cmd));
-            } else {
-                cmd.push_str(body);
-                collect_commands(&mut out, file, start, &cmd);
+            cmd.push_str(body);
+            // A trailing backslash inside a comment does not continue the
+            // command, so look for a comment before deciding to continue.
+            let commented = shell_stages(&cmd).1;
+            match cmd.trim_end().strip_suffix('\\') {
+                Some(rest) if !commented => {
+                    let rest = rest.trim_end().to_string();
+                    pending = Some((start, rest + " "));
+                }
+                _ => collect_commands(&mut out, file, start, &cmd),
             }
         } else {
             for span in raw.split('`').skip(1).step_by(2) {
@@ -303,4 +317,21 @@ Try `cat a.pxl | pxl validate --stdin`.
 fn guard_rejects_conflicts_and_invalid_values() {
     assert!(rejection("pxl render a.pxl --gif --spritesheet").is_some());
     assert!(rejection("pxl render a.pxl --scale nope").is_some());
+}
+
+#[test]
+fn guard_does_not_continue_a_comment_into_the_next_command() {
+    let src = r#"```bash
+# render the sheet \
+pxl validate --bad-flag
+pxl render a.pxl \
+    --scale 2
+```
+"#;
+    let examples = extract(Path::new("example.md"), src);
+    let texts: Vec<&str> = examples.iter().map(|e| e.text.as_str()).collect();
+    assert_eq!(texts, ["pxl validate --bad-flag", "pxl render a.pxl --scale 2"]);
+    assert_eq!(examples[0].line, 3);
+    assert_eq!(examples[1].line, 4);
+    assert!(rejection(&examples[0].text).is_some());
 }
