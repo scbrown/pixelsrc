@@ -2,8 +2,8 @@
 //!
 //! Extracts `pxl` invocations from fenced code blocks and inline code spans in
 //! `docs/book/src/**/*.md` and runs each through the clap definition of the
-//! `pxl` binary. A line fails when clap rejects a subcommand, a flag, or a
-//! value from a fixed set (e.g. `--antialias`). Missing required arguments are
+//! `pxl` binary. A line fails when clap rejects a subcommand, a flag, a
+//! combination of flags, or a value. Missing required arguments are
 //! tolerated, since examples often show a command without its input file.
 
 use clap::error::ErrorKind;
@@ -12,9 +12,13 @@ use pixelsrc::cli::Cli;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Commands documented in the book that clap cannot see in a default build.
-/// `lsp` and `mcp` sit behind cargo features; their pages state the gate.
-const FEATURE_GATED_SUBCOMMANDS: &[&str] = &["lsp", "mcp"];
+/// Skip only features absent from this build. LSP is enabled by default.
+const FEATURE_GATED_SUBCOMMANDS: &[&str] = &[
+    #[cfg(not(feature = "lsp"))]
+    "lsp",
+    #[cfg(not(feature = "mcp"))]
+    "mcp",
+];
 
 fn book_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("docs/book/src")
@@ -45,8 +49,37 @@ fn strip_prompt(line: &str) -> &str {
     t.strip_prefix("$ ").unwrap_or(t)
 }
 
-fn extract(file: &Path) -> Vec<Example> {
-    let src = fs::read_to_string(file).unwrap();
+/// Collect each pxl stage, ignoring pipes inside quoted arguments and comments.
+fn collect_commands(out: &mut Vec<Example>, file: &Path, line: usize, cmd: &str) {
+    let mut start = 0;
+    let mut quote = None;
+    let mut chars = cmd.char_indices();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '\\' if quote != Some('\'') => {
+                chars.next();
+            }
+            q if quote == Some(q) => quote = None,
+            _ if quote.is_some() => continue,
+            '\'' | '"' => quote = Some(c),
+            '#' if i == start || cmd[..i].ends_with(char::is_whitespace) => break,
+            '|' => {
+                let stage = cmd[start..i].trim();
+                if stage.starts_with("pxl ") {
+                    out.push(Example { file: file.to_path_buf(), line, text: stage.to_string() });
+                }
+                start = i + 1;
+            }
+            _ => {}
+        }
+    }
+    let stage = cmd[start..].trim();
+    if stage.starts_with("pxl ") {
+        out.push(Example { file: file.to_path_buf(), line, text: stage.to_string() });
+    }
+}
+
+fn extract(file: &Path, src: &str) -> Vec<Example> {
     let mut out = Vec::new();
     let mut in_fence = false;
     // Untagged and `text` fences hold program output and usage synopses
@@ -70,44 +103,19 @@ fn extract(file: &Path) -> Vec<Example> {
             if !check_fence {
                 continue;
             }
-            if let Some((start, mut acc)) = pending.take() {
-                let body = raw.trim();
-                if let Some(rest) = body.strip_suffix('\\') {
-                    acc.push(' ');
-                    acc.push_str(rest);
-                    pending = Some((start, acc));
-                } else {
-                    acc.push(' ');
-                    acc.push_str(body);
-                    out.push(Example { file: file.to_path_buf(), line: start, text: acc });
-                }
-                continue;
-            }
-            let cmd = strip_prompt(raw);
-            if cmd.starts_with("pxl ") {
-                let cmd = cmd.trim_end();
-                if let Some(rest) = cmd.strip_suffix('\\') {
-                    pending = Some((lineno, rest.to_string()));
-                } else {
-                    out.push(Example {
-                        file: file.to_path_buf(),
-                        line: lineno,
-                        text: cmd.to_string(),
-                    });
-                }
+            let (start, mut cmd) = pending.take().unwrap_or((lineno, String::new()));
+            let body = if cmd.is_empty() { strip_prompt(raw) } else { raw.trim_start() };
+            if let Some(rest) = body.trim_end().strip_suffix('\\') {
+                cmd.push_str(rest);
+                cmd.push(' ');
+                pending = Some((start, cmd));
+            } else {
+                cmd.push_str(body);
+                collect_commands(&mut out, file, start, &cmd);
             }
         } else {
-            // Inline code spans: `pxl ...`
-            let mut rest = raw;
-            while let Some(start) = rest.find("`pxl ") {
-                let after = &rest[start + 1..];
-                let Some(end) = after.find('`') else { break };
-                out.push(Example {
-                    file: file.to_path_buf(),
-                    line: lineno,
-                    text: after[..end].to_string(),
-                });
-                rest = &after[end + 1..];
+            for span in raw.split('`').skip(1).step_by(2) {
+                collect_commands(&mut out, file, lineno, span);
             }
         }
     }
@@ -209,7 +217,11 @@ fn rejection(cmd: &str) -> Option<String> {
         return None;
     }
     match err.kind() {
-        ErrorKind::UnknownArgument | ErrorKind::InvalidSubcommand | ErrorKind::InvalidValue => {
+        ErrorKind::UnknownArgument
+        | ErrorKind::InvalidSubcommand
+        | ErrorKind::InvalidValue
+        | ErrorKind::ArgumentConflict
+        | ErrorKind::ValueValidation => {
             let msg = err.to_string();
             let first = msg.lines().next().unwrap_or("").trim().to_string();
             Some(first)
@@ -228,7 +240,7 @@ fn book_pxl_commands_parse() {
     let mut checked = 0;
     let mut failures = Vec::new();
     for file in &files {
-        for ex in extract(file) {
+        for ex in extract(file, &fs::read_to_string(file).unwrap()) {
             checked += 1;
             if let Some(why) = rejection(&ex.text) {
                 let rel = ex.file.strip_prefix(root).unwrap_or(&ex.file);
@@ -266,4 +278,29 @@ fn guard_rejects_unknown_flags_and_subcommands() {
     assert!(rejection("pxl render -c <name>").is_none());
     assert!(rejection("pxl render --sprite").is_none());
     assert!(rejection("pxl build src/ -o dist/").is_some());
+}
+
+#[test]
+fn guard_checks_pipeline_stages() {
+    let src = r#"```bash
+$ echo 'x | pxl ignored' | pxl validate --bad-flag | cat
+pxl render a.pxl | \
+    pxl unknown # | pxl ignored
+```
+Try `cat a.pxl | pxl validate --stdin`.
+"#;
+    let examples = extract(Path::new("example.md"), src);
+    assert_eq!(examples.len(), 4);
+    assert_eq!(examples[0].line, 2);
+    assert_eq!(examples[0].text, "pxl validate --bad-flag");
+    assert!(rejection(&examples[0].text).is_some());
+    assert!(rejection(&examples[1].text).is_none());
+    assert!(rejection(&examples[2].text).is_some());
+    assert!(rejection(&examples[3].text).is_none());
+}
+
+#[test]
+fn guard_rejects_conflicts_and_invalid_values() {
+    assert!(rejection("pxl render a.pxl --gif --spritesheet").is_some());
+    assert!(rejection("pxl render a.pxl --scale nope").is_some());
 }
