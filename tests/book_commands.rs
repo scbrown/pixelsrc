@@ -176,14 +176,14 @@ fn extract(file: &Path, src: &str) -> Vec<Example> {
                 continue;
             }
             let (start, mut cmd) = pending.take().unwrap_or((lineno, String::new()));
-            let body = if cmd.is_empty() { strip_prompt(raw) } else { raw.trim_start() };
             // Scan the line as written: a backslash in a comment, an escaped
             // `\\`, or one followed by a space (`\ `) does not continue it.
-            cmd.push_str(body);
+            // Join exactly as the shell does: drop only the backslash and the
+            // newline, keeping the whitespace on both sides.
+            cmd.push_str(if cmd.is_empty() { strip_prompt(raw) } else { raw });
             if shell_line(&cmd).continues {
                 cmd.pop();
-                let joined = cmd.trim_end().to_string();
-                pending = Some((start, joined + " "));
+                pending = Some((start, cmd));
             } else {
                 collect_commands(&mut out, file, start, &cmd);
             }
@@ -394,7 +394,8 @@ pxl render a.pxl \
 "#
     .replace("<SP>", " ");
     let examples = extract(Path::new("example.md"), &src);
-    let texts: Vec<&str> = examples.iter().map(|e| e.text.as_str()).collect();
+    let texts: Vec<String> =
+        examples.iter().map(|e| e.text.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
     assert_eq!(
         texts,
         [
@@ -438,4 +439,16 @@ echo hi # | pxl validate --bad-flag
     for ex in &examples {
         assert!(rejection(&ex.text).is_some(), "{}", ex.text);
     }
+}
+
+#[test]
+fn guard_joins_continuations_exactly_like_the_shell() {
+    // `color\` + newline + `#fff` is the one word `color#fff`, so the pipe is
+    // live; with a space before the backslash, `#fff` starts a comment.
+    let src = "```bash\necho color\\\n#fff | pxl validate --bad-flag\necho color \\\n#fff | pxl show --bad-flag\n```\n";
+    let examples = extract(Path::new("example.md"), src);
+    let texts: Vec<&str> = examples.iter().map(|e| e.text.as_str()).collect();
+    assert_eq!(texts, ["pxl validate --bad-flag"]);
+    assert_eq!(examples[0].line, 2);
+    assert!(rejection(&examples[0].text).is_some());
 }
