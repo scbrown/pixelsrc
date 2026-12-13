@@ -64,6 +64,9 @@ fn shell_line(cmd: &str) -> ShellLine<'_> {
     let mut start = 0;
     let mut quote = None;
     let mut continues = false;
+    // `#` starts a comment only at the start of a word: after unescaped
+    // whitespace, a pipe, or the start of the line (`a\ #b` is one word).
+    let mut word_start = true;
     let mut chars = cmd.char_indices();
     while let Some((i, c)) = chars.next() {
         match c {
@@ -71,19 +74,27 @@ fn shell_line(cmd: &str) -> ShellLine<'_> {
                 if chars.next().is_none() {
                     continues = true;
                 }
+                word_start = false;
             }
-            q if quote == Some(q) => quote = None,
+            q if quote == Some(q) => {
+                quote = None;
+                word_start = false;
+            }
             _ if quote.is_some() => continue,
-            '\'' | '"' => quote = Some(c),
-            '#' if i == start || cmd[..i].ends_with(char::is_whitespace) => {
+            '\'' | '"' => {
+                quote = Some(c);
+                word_start = false;
+            }
+            '#' if word_start => {
                 stages.push(&cmd[start..i]);
                 return ShellLine { stages, continues: false };
             }
             '|' => {
                 stages.push(&cmd[start..i]);
                 start = i + 1;
+                word_start = true;
             }
-            _ => {}
+            c => word_start = c.is_whitespace(),
         }
     }
     stages.push(&cmd[start..]);
@@ -98,6 +109,46 @@ fn collect_commands(out: &mut Vec<Example>, file: &Path, line: usize, cmd: &str)
             out.push(Example { file: file.to_path_buf(), line, text: stage.to_string() });
         }
     }
+}
+
+/// Inline code spans, CommonMark style: a run of N backticks opens a span
+/// that the next run of exactly N closes (``` ``a `b` c`` ```). An unmatched
+/// run is literal text.
+fn code_spans(line: &str) -> Vec<&str> {
+    let b = line.as_bytes();
+    let run = |mut i: usize| {
+        let s = i;
+        while i < b.len() && b[i] == b'`' {
+            i += 1;
+        }
+        i - s
+    };
+    let mut spans = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] != b'`' {
+            i += 1;
+            continue;
+        }
+        let n = run(i);
+        let open_end = i + n;
+        let mut j = open_end;
+        i = open_end;
+        while j < b.len() {
+            if b[j] != b'`' {
+                j += 1;
+                continue;
+            }
+            let m = run(j);
+            if m == n {
+                spans.push(line[open_end..j].trim());
+                i = j + m;
+                break;
+            }
+            j += m;
+        }
+    }
+    spans
 }
 
 fn extract(file: &Path, src: &str) -> Vec<Example> {
@@ -137,7 +188,7 @@ fn extract(file: &Path, src: &str) -> Vec<Example> {
                 collect_commands(&mut out, file, start, &cmd);
             }
         } else {
-            for span in raw.split('`').skip(1).step_by(2) {
+            for span in code_spans(raw) {
                 collect_commands(&mut out, file, lineno, span);
             }
         }
@@ -359,6 +410,32 @@ pxl render a.pxl \
     assert_eq!(examples[2].line, 7);
     assert_eq!(examples[3].line, 8);
     for ex in &examples[..3] {
+        assert!(rejection(&ex.text).is_some(), "{}", ex.text);
+    }
+}
+
+#[test]
+fn guard_reads_double_backtick_spans_and_escaped_hash() {
+    let src = r#"Use ``pxl validate --bad-flag`` or ``cat a.pxl | pxl show --bad-flag``.
+An unmatched `` run is text, then `pxl explain --bad-flag`.
+```bash
+echo color\ #fff | pxl validate --bad-flag
+echo hi # | pxl validate --bad-flag
+```
+"#;
+    let examples = extract(Path::new("example.md"), src);
+    let texts: Vec<&str> = examples.iter().map(|e| e.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        [
+            "pxl validate --bad-flag",
+            "pxl show --bad-flag",
+            "pxl explain --bad-flag",
+            "pxl validate --bad-flag"
+        ]
+    );
+    assert_eq!(examples[3].line, 4);
+    for ex in &examples {
         assert!(rejection(&ex.text).is_some(), "{}", ex.text);
     }
 }
