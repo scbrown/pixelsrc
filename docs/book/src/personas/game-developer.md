@@ -54,13 +54,13 @@ Before exporting, verify your sprites render correctly:
 
 ### Basic Spritesheet
 
-Export all sprites to a single spritesheet:
+Export an animation as a horizontal strip of frames.
 
 ```bash
 pxl render characters.pxl -o spritesheet.png --spritesheet
 ```
 
-This arranges sprites in a grid and generates metadata.
+The PNG contains the frames side by side. For metadata, use an atlas.
 
 ### With Metadata
 
