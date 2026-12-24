@@ -44,10 +44,10 @@ impl TokenCounter {
         self.counts.len()
     }
 
-    /// Get tokens sorted by frequency (descending).
+    /// Get tokens sorted by frequency (descending), ties by name.
     pub fn sorted_by_frequency(&self) -> Vec<(&String, &usize)> {
         let mut items: Vec<_> = self.counts.iter().collect();
-        items.sort_by(|a, b| b.1.cmp(a.1));
+        items.sort_by(|a, b| b.1.cmp(a.1).then_with(|| a.0.cmp(b.0)));
         items
     }
 
@@ -108,15 +108,15 @@ impl CoOccurrenceMatrix {
         self.pairs.get(&pair).copied().unwrap_or(0)
     }
 
-    /// Get top N token pairs by co-occurrence count.
+    /// Get top N token pairs by co-occurrence count, ties by name.
     pub fn top_n(&self, n: usize) -> Vec<((&String, &String), usize)> {
         let mut items: Vec<_> = self.pairs.iter().map(|((a, b), count)| ((a, b), *count)).collect();
-        items.sort_by_key(|b| std::cmp::Reverse(b.1));
+        items.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         items.truncate(n);
         items
     }
 
-    /// Get all pairs involving a specific token, sorted by count.
+    /// Get all pairs involving a specific token, sorted by count, ties by name.
     pub fn pairs_for_token(&self, token: &str) -> Vec<(&String, usize)> {
         let mut results: Vec<_> = self
             .pairs
@@ -131,7 +131,7 @@ impl CoOccurrenceMatrix {
                 }
             })
             .collect();
-        results.sort_by_key(|b| std::cmp::Reverse(b.1));
+        results.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
         results
     }
 

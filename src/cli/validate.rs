@@ -63,6 +63,7 @@ pub fn run_analyze(
             "files_analyzed": report.files_analyzed,
             "files_failed": report.files_failed,
             "total_sprites": report.total_sprites,
+            "unmeasured_sprites": report.unmeasured_sprites,
             "total_palettes": report.total_palettes,
             "total_compositions": report.total_compositions,
             "total_animations": report.total_animations,
@@ -90,7 +91,8 @@ pub fn run_analyze(
                     "total_count": family.total_count
                 })
             }).collect::<Vec<_>>(),
-            "avg_palette_size": report.avg_palette_size(),
+            "avg_palette_size": (!report.palette_sizes.is_empty())
+                .then(|| report.avg_palette_size()),
         })
         .to_string()
     } else {
