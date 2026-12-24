@@ -1,15 +1,21 @@
 //! Analysis report generation and file collection
 
+use std::collections::HashSet;
 use std::fs;
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 
+use crate::mask::TokenGrid;
 use crate::models::{Sprite, TtpObject};
 use crate::parser::parse_stream;
+use crate::registry::{PaletteRegistry, SpriteRegistry};
 
 use super::dimensions::DimensionStats;
 use super::families::{TokenFamily, TokenFamilyDetector};
 use super::tokens::{CoOccurrenceMatrix, TokenCounter};
+
+/// Token of the pixels that no region covers.
+const BACKGROUND_TOKEN: &str = "_";
 
 /// Aggregated analysis report for a corpus.
 #[derive(Debug, Default)]
@@ -20,6 +26,9 @@ pub struct AnalysisReport {
     pub files_failed: usize,
     /// Total sprites found
     pub total_sprites: usize,
+    /// Sprites that no token figure covers: they have no regions or no valid
+    /// size, or a later sprite in the same file replaces them
+    pub unmeasured_sprites: usize,
     /// Total palettes found
     pub total_palettes: usize,
     /// Total compositions found
@@ -28,9 +37,9 @@ pub struct AnalysisReport {
     pub total_animations: usize,
     /// Total variants found
     pub total_variants: usize,
-    /// Token frequency counter
+    /// Visible pixels per token, with `_` for pixels that no region covers
     pub token_counter: TokenCounter,
-    /// Token co-occurrence matrix
+    /// Sprites in which two tokens are both visible (`_` is left out)
     pub co_occurrence: CoOccurrenceMatrix,
     /// Dimension statistics
     pub dimension_stats: DimensionStats,
@@ -46,33 +55,81 @@ impl AnalysisReport {
         Self::default()
     }
 
-    /// Analyze a sprite and add its data to the report.
+    /// Analyze a sprite on its own and add its data to the report.
     ///
-    /// NOTE: This function requires update for v2 region-based format.
-    /// Grid-based analysis is deprecated. See TTP-7i4v for grid removal.
+    /// A sprite that inherits through `extends` or `source` needs the file it
+    /// was declared in; use [`AnalysisReport::analyze_file`] for those.
     pub fn analyze_sprite(&mut self, sprite: &Sprite) {
+        let mut registry = SpriteRegistry::new();
+        registry.register_sprite(sprite.clone());
         self.total_sprites += 1;
+        self.measure_sprite(&registry, &sprite.name);
+    }
 
-        // Use explicit size if provided
-        if let Some([w, h]) = sprite.size {
-            self.dimension_stats.add(w, h);
+    /// Resolve a registered sprite as the renderer does and count its tokens.
+    fn measure_sprite(&mut self, registry: &SpriteRegistry, name: &str) {
+        // Colors play no part in the figures, so no palettes are registered.
+        let resolved = registry.resolve(name, &PaletteRegistry::new(), false).ok();
+        let grid = resolved.and_then(|resolved| {
+            if let Some([w, h]) = resolved.size {
+                self.dimension_stats.add(w, h);
+            }
+            resolved.regions.as_ref()?;
+            TokenGrid::from_sprite(&Sprite {
+                name: resolved.name,
+                size: resolved.size,
+                regions: resolved.regions,
+                ..Default::default()
+            })
+            .ok()
+        });
+        let Some(grid) = grid else {
+            self.unmeasured_sprites += 1;
+            return;
+        };
+
+        let mut painted = HashSet::new();
+        for (token, pixels) in grid.count().tokens {
+            // Region keys may be written `{token}` or `token`; both name one token.
+            let token = token.strip_prefix('{').and_then(|t| t.strip_suffix('}')).unwrap_or(&token);
+            self.token_counter.add_count(token, pixels as usize);
+            if token != BACKGROUND_TOKEN {
+                painted.insert(token.to_string());
+            }
         }
-
-        // TODO: Update for v2 region-based format
-        // Grid-based token analysis is deprecated.
-        // For now, we only count sprites and record explicit sizes.
+        self.co_occurrence.record_sprite(&painted);
     }
 
     /// Analyze a single file and add results to the report.
+    ///
+    /// # Errors
+    ///
+    /// Returns a message if the file cannot be read, or if nothing in it parses.
     pub fn analyze_file(&mut self, path: &Path) -> Result<(), String> {
         let file = fs::File::open(path).map_err(|e| format!("Failed to open file: {}", e))?;
         let reader = BufReader::new(file);
         let result = parse_stream(reader);
 
+        if result.objects.is_empty() {
+            if let Some(warning) = result.warnings.first() {
+                return Err(format!("line {}: {}", warning.line, warning.message));
+            }
+        }
+
+        let mut registry = SpriteRegistry::new();
+        let mut sprite_names = Vec::new();
+
         for obj in result.objects {
             match obj {
                 TtpObject::Sprite(sprite) => {
-                    self.analyze_sprite(&sprite);
+                    self.total_sprites += 1;
+                    if registry.get_sprite(&sprite.name).is_some() {
+                        // The renderer draws only the latest sprite of a name.
+                        self.unmeasured_sprites += 1;
+                    } else {
+                        sprite_names.push(sprite.name.clone());
+                    }
+                    registry.register_sprite(sprite);
                 }
                 TtpObject::Palette(palette) => {
                     self.total_palettes += 1;
@@ -84,8 +141,10 @@ impl AnalysisReport {
                 TtpObject::Animation(_) => {
                     self.total_animations += 1;
                 }
-                TtpObject::Variant(_) => {
+                TtpObject::Variant(variant) => {
                     self.total_variants += 1;
+                    // A sprite may take its regions from a variant.
+                    registry.register_variant(variant);
                 }
                 TtpObject::Particle(_) => {
                     // Particle systems are runtime constructs, not analyzed
@@ -100,6 +159,10 @@ impl AnalysisReport {
                     // Import declarations are resolved during loading, not analyzed
                 }
             }
+        }
+
+        for name in &sprite_names {
+            self.measure_sprite(&registry, name);
         }
 
         self.files_analyzed += 1;
@@ -196,6 +259,12 @@ pub fn format_report_text(report: &AnalysisReport) -> String {
         output.push_str(&format!("Files failed: {}\n", report.files_failed));
     }
     output.push_str(&format!("Total sprites: {}\n", report.total_sprites));
+    if report.unmeasured_sprites > 0 {
+        output.push_str(&format!(
+            "Sprites not measured: {} (no regions, no size, or replaced by a later sprite)\n",
+            report.unmeasured_sprites
+        ));
+    }
     output.push_str(&format!("Total palettes: {}\n", report.total_palettes));
     if report.total_compositions > 0 {
         output.push_str(&format!("Total compositions: {}\n", report.total_compositions));
@@ -238,7 +307,7 @@ pub fn format_report_text(report: &AnalysisReport) -> String {
             let tokens_str = family.tokens.join(", ");
             output.push_str(&format!(
                 "  {:<12} {} tokens, {} occurrences\n",
-                format!("{{{}*}}", family.prefix),
+                format!("{}*", family.prefix),
                 family.tokens.len(),
                 family.total_count
             ));

@@ -1,0 +1,3 @@
+{"type": "palette", "name": "blocks", "colors": {"_": "transparent", "body": "#3366CC", "body_shade": "#224488", "mark": "#FFCC00", "under": "#FF0000"}}
+{"type": "sprite", "name": "block", "size": [4, 3], "palette": "blocks", "regions": {"under": {"points": [[0, 0]], "z": 0}, "body": {"rect": [0, 0, 4, 2], "z": 1}, "mark": {"points": [[1, 0], [2, 0]], "z": 2}}}
+{"type": "sprite", "name": "patch", "extends": "block", "regions": {"mark": {"points": [[0, 2]], "z": 2}, "body_shade": {"rect": [0, 1, 4, 1], "z": 2}}}

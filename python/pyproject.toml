@@ -23,3 +23,6 @@ images = ["Pillow>=9.0"]
 manifest-path = "../Cargo.toml"
 features = ["python"]
 module-name = "pixelsrc._native"
+# Build output lands in python/dist. Without this, maturin 1.17 packs the
+# archive it is still writing into itself until the disk is full.
+exclude = [{ path = "dist/**/*", format = "sdist" }]

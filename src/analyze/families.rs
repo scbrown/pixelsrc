@@ -56,8 +56,10 @@ impl TokenFamilyDetector {
             })
             .collect();
 
-        // Sort by total count descending
-        families.sort_by_key(|f| std::cmp::Reverse(f.total_count));
+        // Sort by total count descending, ties by prefix
+        families.sort_by(|a, b| {
+            b.total_count.cmp(&a.total_count).then_with(|| a.prefix.cmp(&b.prefix))
+        });
         families
     }
 

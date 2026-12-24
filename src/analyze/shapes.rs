@@ -174,7 +174,10 @@ pub fn detect_stroke(pixels: &HashSet<(i32, i32)>) -> Option<ShapeDetection<[i32
 /// Detect if pixels form a Bresenham line.
 ///
 /// Checks if the pixel set matches a line by testing all possible endpoint
-/// combinations and finding the best match using Bresenham's algorithm.
+/// combinations and finding the best match using Bresenham's algorithm. Each
+/// pair is tried in both directions, because rounding ties make a line and its
+/// reverse cover different pixels. When several matches are equally good, the
+/// one starting at the smallest `(x, y)` point wins.
 ///
 /// Returns the line endpoints as a vector of [x, y] pairs if detected.
 ///
@@ -203,9 +206,10 @@ pub fn detect_line(pixels: &HashSet<(i32, i32)>) -> Option<ShapeDetection<Vec<[i
     }
 
     if pixels.len() == 2 {
-        let points: Vec<_> = pixels.iter().collect();
-        let (x0, y0) = *points[0];
-        let (x1, y1) = *points[1];
+        let mut points: Vec<_> = pixels.iter().copied().collect();
+        points.sort_unstable();
+        let (x0, y0) = points[0];
+        let (x1, y1) = points[1];
         // Check if they're adjacent (valid 2-pixel line)
         let dx = (x1 - x0).abs();
         let dy = (y1 - y0).abs();
@@ -224,19 +228,24 @@ pub fn detect_line(pixels: &HashSet<(i32, i32)>) -> Option<ShapeDetection<Vec<[i
             candidates.push((x, y));
         }
     }
+    // Set iteration order varies, so fix the order that decides between ties.
+    candidates.sort_unstable();
 
-    // Try all pairs of candidates to find the best line fit
+    // Try all pairs of candidates, in both directions, to find the best line fit
     let mut best_match: Option<LineMatchCandidate> = None;
 
     for i in 0..candidates.len() {
         for j in (i + 1)..candidates.len() {
-            let p0 = candidates[i];
-            let p1 = candidates[j];
+            let (a, b) = (candidates[i], candidates[j]);
 
-            let line_pixels = shapes::rasterize_line(p0, p1);
+            // A line has one pixel per step along its longer axis
+            let length = (b.0 - a.0).abs().max((b.1 - a.1).abs()) as usize + 1;
+            if length != pixels.len() {
+                continue;
+            }
 
-            // Check if the rasterized line matches the input pixels
-            if line_pixels.len() == pixels.len() {
+            for (p0, p1) in [(a, b), (b, a)] {
+                let line_pixels = shapes::rasterize_line(p0, p1);
                 let matching = pixels.intersection(&line_pixels).count();
                 let confidence = matching as f64 / pixels.len() as f64;
 
