@@ -161,6 +161,7 @@ The build system processes files through a multi-stage pipeline:
 The build system tracks file hashes and timestamps in a manifest file. On subsequent builds, it skips targets where:
 - Source files haven't changed
 - Output files still exist
+- No dependencies have been rebuilt
 - The last build of the target had no warnings, so a warning shows up on every
   build until its cause is fixed
 

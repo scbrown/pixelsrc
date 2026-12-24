@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use crate::antialias::{AAAlgorithm, AnchorMode, AntialiasConfig};
-use crate::atlas::{add_animation_to_atlas, pack_atlas, AtlasBox, AtlasConfig, SpriteInput};
+use crate::atlas::{add_animation_to_atlas, pack_atlas, AtlasConfig, SpriteInput};
 use crate::build::project_registry::ProjectRegistry;
 use crate::composition::{render_composition, RenderContext};
 use crate::config::loader::{find_config_from, load_config};
@@ -419,7 +419,7 @@ pub fn run_render(
             return run_atlas_render(
                 input,
                 output,
-                &sprites_by_name,
+                &local_sprite_registry,
                 &animations_by_name,
                 sprite_registry,
                 registry,
@@ -1690,9 +1690,9 @@ fn parse_max_size(arg: Option<&str>) -> Result<(u32, u32), String> {
 fn run_atlas_render(
     input: &std::path::Path,
     output: Option<&std::path::Path>,
-    sprites: &HashMap<String, Sprite>,
+    own_sprites: &SpriteRegistry,
     animations: &HashMap<String, Animation>,
-    _sprite_registry: &SpriteRegistry,
+    sprite_registry: &SpriteRegistry,
     palette_registry: &PaletteRegistry,
     input_dir: &std::path::Path,
     include_visited: &mut HashSet<PathBuf>,
@@ -1720,106 +1720,65 @@ fn run_atlas_render(
     let mut sprite_inputs: Vec<SpriteInput> = Vec::new();
     let mut canvases: HashMap<String, (u32, u32)> = HashMap::new();
 
+    // Definitions of the input come before those of other files of its project.
+    let mut sprite_registry = sprite_registry.clone();
+    for (_, variant) in own_sprites.variants() {
+        sprite_registry.define_variant(variant.clone());
+    }
+    for (_, sprite) in own_sprites.sprites() {
+        sprite_registry.define_sprite(sprite.clone());
+    }
+    let sprite_registry = &sprite_registry;
+
     // In name order, so that the same file always gives the same atlas.
-    let mut sorted: Vec<&Sprite> = sprites.values().collect();
-    sorted.sort_by(|a, b| a.name.cmp(&b.name));
-    for sprite in sorted {
-        // Resolve palette
-        let resolved = match &sprite.palette {
-            PaletteRef::Named(name) if is_include_ref(name) => {
-                let (include_path, palette_name) =
-                    parse_include_ref(name).expect("is_include_ref validated prefix");
-                match resolve_include_with_detection(
-                    include_path,
-                    input_dir,
-                    include_visited,
-                    palette_name,
-                ) {
-                    Ok(palette) => ResolvedPalette {
-                        colors: palette.colors,
-                        source: PaletteSource::Named(name.clone()),
-                    },
-                    Err(e) => {
-                        if strict {
-                            eprintln!("Error: sprite '{}': {}", sprite.name, e);
-                            return ExitCode::from(EXIT_ERROR);
-                        }
-                        all_warnings.push(format!("sprite '{}': {}", sprite.name, e));
-                        continue;
+    let names: std::collections::BTreeSet<&String> = own_sprites.names().collect();
+    for name in names {
+        if own_sprites.get_sprite(name).is_some() && own_sprites.get_variant(name).is_some() {
+            all_warnings.push(format!("sprite '{}': a variant has the same name", name));
+        }
+        // Includes are inlined when the input is loaded, so this one is broken.
+        if let Some(PaletteRef::Named(reference)) =
+            sprite_registry.get_sprite(name).map(|sprite| &sprite.palette)
+        {
+            if let Some((path, palette)) = parse_include_ref(reference) {
+                if let Err(e) =
+                    resolve_include_with_detection(path, input_dir, include_visited, palette)
+                {
+                    if strict {
+                        eprintln!("Error: sprite '{}': {}", name, e);
+                        return ExitCode::from(EXIT_ERROR);
                     }
+                    all_warnings.push(format!("sprite '{}': {}", name, e));
+                    continue;
                 }
             }
-            _ => match palette_registry.resolve(sprite, strict) {
-                Ok(result) => {
-                    if let Some(warning) = result.warning {
-                        all_warnings.push(format!("sprite '{}': {}", sprite.name, warning.message));
-                        if strict {
-                            for w in all_warnings.iter() {
-                                eprintln!("Error: {}", w);
-                            }
-                            return ExitCode::from(EXIT_ERROR);
-                        }
-                    }
-                    result.palette
-                }
-                Err(e) => {
-                    eprintln!("Error: sprite '{}': {}", sprite.name, e);
-                    return ExitCode::from(EXIT_ERROR);
-                }
-            },
-        };
-
-        // Render sprite
-        let (image, render_warnings) = render_sprite(sprite, &resolved.colors);
-
-        // Canvas size before scaling, for checking attachment points
-        let canvas = (image.width(), image.height());
-
-        // Apply scaling if requested
-        let image = scale_image(image, scale);
-
-        // Collect render warnings
-        for warning in render_warnings {
-            all_warnings.push(format!("sprite '{}': {}", sprite.name, warning.message));
         }
 
+        let sprite = match crate::atlas_sprites::draw(
+            name,
+            name.clone(),
+            sprite_registry,
+            palette_registry,
+            u32::from(scale),
+            strict,
+        ) {
+            Ok(sprite) => sprite,
+            Err(e) => {
+                eprintln!("Error: sprite '{}': {}", name, e);
+                return ExitCode::from(EXIT_ERROR);
+            }
+        };
+        all_warnings.extend(
+            sprite.warnings.iter().map(|warning| format!("sprite '{}': {}", name, warning)),
+        );
         if strict && !all_warnings.is_empty() {
             for w in all_warnings.iter() {
                 eprintln!("Error: {}", w);
             }
             return ExitCode::from(EXIT_ERROR);
         }
-
-        // Extract metadata for atlas export
-        let (origin, boxes) = if let Some(ref meta) = sprite.metadata {
-            let origin = meta.origin;
-            let boxes = meta.boxes.as_ref().map(|b| {
-                b.iter()
-                    .map(|(name, cb)| {
-                        (name.clone(), AtlasBox { x: cb.x, y: cb.y, w: cb.w, h: cb.h })
-                    })
-                    .collect()
-            });
-            (origin, boxes)
-        } else {
-            (None, None)
-        };
-        canvases.insert(sprite.name.clone(), canvas);
-        let points = match sprite
-            .metadata
-            .as_ref()
-            .and_then(|m| m.points.as_ref())
-            .map(|p| crate::atlas::checked_points(p, canvas, u32::from(scale)))
-            .transpose()
-        {
-            Ok(points) => points,
-            Err(message) => {
-                eprintln!("Error: sprite '{}': {}", sprite.name, message);
-                return ExitCode::from(EXIT_ERROR);
-            }
-        };
-
-        sprite_inputs.push(SpriteInput { name: sprite.name.clone(), image, origin, boxes, points });
+        canvases.insert(name.clone(), sprite.canvas);
+        sprite_inputs.push(sprite.input);
     }
 
     if sprite_inputs.is_empty() {
@@ -1872,9 +1831,7 @@ fn run_atlas_render(
                 &anim.frames,
                 anim.frame_metadata.as_deref(),
                 |frame| {
-                    sprites
-                        .get(frame)
-                        .and_then(|s| s.metadata.as_ref())
+                    crate::atlas_sprites::metadata_of(frame, sprite_registry)
                         .and_then(|m| m.points.as_ref())
                 },
             )

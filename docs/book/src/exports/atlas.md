@@ -14,6 +14,23 @@ This creates:
 - `sprites.png` - The packed texture atlas image
 - `sprites.json` - Metadata with frame coordinates
 
+## Atlas Contents
+
+An atlas holds every sprite and every [variant](../format/variant.md) that its
+source files define, each under its own name and with the pixels that
+`pxl render --sprite <name>` draws. This applies to `pxl build` as well.
+
+- Sprites that use `source` or `extends` are packed at their real size, with their
+  own transforms applied.
+- A sprite that others only use as a base is packed too. To leave it out of a
+  `pxl build` atlas, define it in a file that the `sources` of the atlas do not
+  match. Other files of the project still find it.
+- A variant has the `origin`, `boxes` and `points` of its base, unless it has a
+  `transform`. Sprites that use `source` or `extends` declare their own.
+- With more than one source file, `pxl build` names a frame `file:sprite`.
+
+The same input always gives the same files.
+
 ## Supported Formats
 
 | Format | Flag | Output | Description |

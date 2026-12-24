@@ -270,7 +270,7 @@ Validation settings for the build process.
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `strict` | boolean | `false` | Treat warnings as errors |
+| `strict` | boolean | `false` | Treat warnings as errors; `pxl build --strict` does the same for one build |
 | `unused_palettes` | level | `"warn"` | How to handle unused palettes |
 | `missing_refs` | level | `"error"` | How to handle missing references |
 

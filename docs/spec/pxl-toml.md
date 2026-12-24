@@ -79,6 +79,11 @@ nine_slice = true
 | `power_of_two` | boolean | `false` | Constrain to power-of-two dimensions |
 | `nine_slice` | boolean | `false` | Preserve nine-slice metadata |
 
+An atlas holds every sprite and variant that its source files define, under its own
+name and at its real size, including sprites that others only use as a base. With
+more than one source file the frames are named `file:sprite`. Two sprites with the
+same frame name are a warning, or an error in strict mode; the last one is used.
+
 ---
 
 ### `[animations]` Section (Optional)

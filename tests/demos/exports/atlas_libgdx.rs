@@ -11,7 +11,7 @@ use pixelsrc::export::libgdx::{
 use pixelsrc::export::{ExportOptions, Exporter};
 use pixelsrc::models::TtpObject;
 use pixelsrc::parser::parse_stream;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::io::Cursor;
 use tempfile::TempDir;
 
@@ -20,8 +20,8 @@ fn build_atlas_metadata(jsonl: &str) -> AtlasMetadata {
     let cursor = Cursor::new(jsonl);
     let parse_result = parse_stream(cursor);
 
-    let mut frames = HashMap::new();
-    let mut animations = HashMap::new();
+    let mut frames = BTreeMap::new();
+    let mut animations = BTreeMap::new();
     let mut frame_index = 0u32;
 
     for obj in parse_result.objects {
