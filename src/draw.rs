@@ -95,7 +95,8 @@ impl<'a> RegionEditor<'a> {
                 // Erase = add point to "_" (transparent) at high z-order
                 let warnings = self.merge_point(*x, *y, "_");
                 // Ensure the _ region has high z-order so it covers other tokens
-                if let Some(region) = self.regions.get_mut("_") {
+                let name = self.region_for("_");
+                if let Some(region) = self.regions.get_mut(&name) {
                     if region.z.unwrap_or(0) <= max_z {
                         region.z = Some(max_z + 100);
                     }
@@ -127,18 +128,40 @@ impl<'a> RegionEditor<'a> {
         }
     }
 
+    /// Name of the region to draw `token` in: the token itself, or `token_2` and so
+    /// on where a region with that name has the color of another token.
+    fn region_for(&self, token: &str) -> String {
+        let mut name = token.to_string();
+        let mut number = 1;
+        while self.regions.get(&name).is_some_and(|region| region.color_token(&name) != token) {
+            number += 1;
+            name = format!("{token}_{number}");
+        }
+        name
+    }
+
+    /// Add a region that `region_for` found no definition for.
+    fn insert_region(&mut self, name: String, token: &str, mut region: RegionDef) {
+        if name != token {
+            region.token = Some(token.to_string());
+        }
+        self.regions.insert(name, region);
+    }
+
     /// Merge a single point into the token's region.
     fn merge_point(&mut self, x: u32, y: u32, token: &str) -> Vec<String> {
         let new_point = [x, y];
-        match self.regions.get_mut(token) {
+        let name = self.region_for(token);
+        match self.regions.get_mut(&name) {
             Some(existing) if is_points_only(existing) => {
                 // Smart merge: append to existing points array
                 existing.points.as_mut().unwrap().push(new_point);
             }
             Some(existing) => {
                 // Different shape type: wrap in union
-                let old = std::mem::take(existing);
+                let mut old = std::mem::take(existing);
                 *existing = RegionDef {
+                    token: old.token.take(),
                     union: Some(vec![
                         old,
                         RegionDef { points: Some(vec![new_point]), ..Default::default() },
@@ -147,10 +170,8 @@ impl<'a> RegionEditor<'a> {
                 };
             }
             None => {
-                self.regions.insert(
-                    token.to_string(),
-                    RegionDef { points: Some(vec![new_point]), ..Default::default() },
-                );
+                let region = RegionDef { points: Some(vec![new_point]), ..Default::default() };
+                self.insert_region(name, token, region);
             }
         }
         Vec::new()
@@ -159,16 +180,21 @@ impl<'a> RegionEditor<'a> {
     /// Merge a shape into the token's region. Uses smart extend for compatible
     /// shapes, or union-wraps for different shapes.
     fn merge_shape(&mut self, token: &str, new_region: RegionDef) -> Vec<String> {
-        match self.regions.get_mut(token) {
+        let name = self.region_for(token);
+        match self.regions.get_mut(&name) {
             Some(existing) if can_extend(existing, &new_region) => {
                 extend_region(existing, &new_region);
             }
             Some(existing) => {
-                let old = std::mem::take(existing);
-                *existing = RegionDef { union: Some(vec![old, new_region]), ..Default::default() };
+                let mut old = std::mem::take(existing);
+                *existing = RegionDef {
+                    token: old.token.take(),
+                    union: Some(vec![old, new_region]),
+                    ..Default::default()
+                };
             }
             None => {
-                self.regions.insert(token.to_string(), new_region);
+                self.insert_region(name, token, new_region);
             }
         }
         Vec::new()

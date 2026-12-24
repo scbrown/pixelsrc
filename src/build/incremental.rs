@@ -25,6 +25,7 @@
 //! println!("Built: {}, Skipped: {}", result.success_count(), result.skipped_count());
 //! ```
 
+use crate::build::result::Built;
 use crate::build::{
     BuildContext, BuildError, BuildManifest, BuildPlan, BuildResult, BuildTarget, ManifestError,
     TargetResult,
@@ -248,16 +249,20 @@ impl IncrementalBuild {
 
         // Execute based on target kind
         let build_result = if target.kind == crate::build::TargetKind::Image {
-            crate::build::images::render(&self.context, target, objects)
+            crate::build::images::render(&self.context, target, objects).map(Built::from)
         } else {
             self.execute_target_kind(target)
         };
         let duration = start.elapsed();
 
         match build_result {
-            Ok(outputs) => {
-                // Record the successful build
-                if let Err(e) = self.record_build(target, &outputs) {
+            Ok(built) => {
+                // Record the successful build. A target with warnings is not up to
+                // date: it builds again, so that every build reports them and a
+                // strict build fails on them.
+                if !built.warnings.is_empty() {
+                    self.manifest.remove_target(&target.id);
+                } else if let Err(e) = self.record_build(target, &built.outputs) {
                     if self.context.is_verbose() {
                         println!("Warning: Could not record build for {}: {}", target.id, e);
                     }
@@ -266,7 +271,8 @@ impl IncrementalBuild {
                 if self.context.is_verbose() {
                     println!("  Done in {:?}", duration);
                 }
-                Ok(TargetResult::success(target.id.clone(), outputs, duration))
+                Ok(TargetResult::success(target.id.clone(), built.outputs, duration)
+                    .with_warnings(built.warnings))
             }
             Err(e) => {
                 if self.context.is_verbose() {
@@ -278,15 +284,15 @@ impl IncrementalBuild {
     }
 
     /// Execute the actual build for a target kind.
-    fn execute_target_kind(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
+    fn execute_target_kind(&self, target: &BuildTarget) -> Result<Built, String> {
         use crate::build::TargetKind;
 
         match target.kind {
             TargetKind::Image => unreachable!("images use shared parsed sources"),
-            TargetKind::Sprite => self.build_sprite(target),
+            TargetKind::Sprite => self.build_sprite(target).map(Built::from),
             TargetKind::Atlas => self.build_atlas(target),
-            TargetKind::Animation => self.build_animation(target),
-            TargetKind::AnimationPreview => self.build_animation_preview(target),
+            TargetKind::Animation => self.build_animation(target).map(Built::from),
+            TargetKind::AnimationPreview => self.build_animation_preview(target).map(Built::from),
             TargetKind::Export => self.build_export(target),
         }
     }
@@ -302,7 +308,7 @@ impl IncrementalBuild {
     }
 
     /// Build an atlas target.
-    fn build_atlas(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
+    fn build_atlas(&self, target: &BuildTarget) -> Result<Built, String> {
         let pipeline = crate::build::BuildPipeline::new(self.context.clone());
         let registry = pipeline.load_project_registry().map_err(|e| e.to_string())?;
         pipeline.build_atlas(target, registry.as_ref())
@@ -327,7 +333,7 @@ impl IncrementalBuild {
     }
 
     /// Build an export target.
-    fn build_export(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
+    fn build_export(&self, target: &BuildTarget) -> Result<Built, String> {
         crate::build::BuildPipeline::new(self.context.clone()).build_export(target)
     }
 }

@@ -77,10 +77,11 @@ explicit names for repeated derivations.
 ## Region shapes
 
 Use `rect`, `stroke`, `circle`, `ellipse`, `points`, `line`, `polygon`, or `path`
-for common shapes. `region(token, **definition)` accepts every existing region
+for common shapes. `region(name, **definition)` accepts every existing region
 shape and modifier, including `union`, `subtract`, `intersect`, `ring`, `arc`,
-`polyline`, derived regions, and constraints. Repeated calls for one token
-combine shapes with `union`; keyword modifiers retain their PXL spelling.
+`polyline`, derived regions, and constraints. Repeated calls for one name
+combine shapes with `union`; keyword modifiers retain their PXL spelling. The name is
+the palette token, unless `token="..."` gives another one.
 
 ```python
 import pixelsrc as px

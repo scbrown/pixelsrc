@@ -9,7 +9,7 @@ use pixelsrc::export::unity::{export_unity, UnityExportOptions, UnityExporter, U
 use pixelsrc::export::Exporter;
 use pixelsrc::models::TtpObject;
 use pixelsrc::parser::parse_stream;
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::io::Cursor;
 use tempfile::TempDir;
 
@@ -18,7 +18,7 @@ fn build_atlas_metadata(jsonl: &str) -> AtlasMetadata {
     let cursor = Cursor::new(jsonl);
     let parse_result = parse_stream(cursor);
 
-    let mut frames = HashMap::new();
+    let mut frames = BTreeMap::new();
     let mut frame_index = 0u32;
 
     for obj in parse_result.objects {
@@ -47,7 +47,7 @@ fn build_atlas_metadata(jsonl: &str) -> AtlasMetadata {
         image: "ui_atlas.png".to_string(),
         size: [128, 128],
         frames,
-        animations: HashMap::new(),
+        animations: BTreeMap::new(),
     }
 }
 

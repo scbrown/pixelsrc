@@ -141,6 +141,18 @@ impl SpriteRegistry {
         self.variants.insert(variant.name.clone(), variant);
     }
 
+    /// Register a sprite in place of any sprite or variant with its name.
+    pub(crate) fn define_sprite(&mut self, sprite: Sprite) {
+        self.variants.remove(&sprite.name);
+        self.register_sprite(sprite);
+    }
+
+    /// Register a variant in place of any sprite or variant with its name.
+    pub(crate) fn define_variant(&mut self, variant: Variant) {
+        self.sprites.remove(&variant.name);
+        self.register_variant(variant);
+    }
+
     /// Get a sprite by name (does not resolve variants).
     pub fn get_sprite(&self, name: &str) -> Option<&Sprite> {
         self.sprites.get(name)

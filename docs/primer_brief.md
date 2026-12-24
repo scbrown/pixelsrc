@@ -15,6 +15,7 @@ Use `rect`, `stroke`, `points`, `line`, `circle`, `ellipse`, `polygon` or `path`
 Paths support `M/m L/l H/h V/v C/c S/s Q/q T/t A/a Z/z`, compact numbers and repeats.
 Closed subpaths use `fill-rule:"nonzero"` (or `"evenodd"`); open paths use `thickness`.
 Curves flatten at 0.25 pixel tolerance. Invalid paths report their parser cause.
+A region key is its color token, or set `token: 'eye'` to give the region any name.
 Compound regions use `union`, or `base` with `subtract`/`intersect`.
 `fill: 'inside(outline)'` fills a named boundary. `auto-outline` surrounds a
 source region (`connectivity: 4` leaves its corners open); `auto-shadow` offsets it. `round` rounds corners and `thickness`

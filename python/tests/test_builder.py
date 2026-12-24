@@ -156,3 +156,15 @@ def test_shapes_and_multicharacter_grid():
                         name='solid', palette=pal)
     doc.check()
     assert doc.render('solid').pixels == bytes([255, 255, 255, 255]) * 4
+
+
+def test_region_name_is_free_with_a_token():
+    doc = px.Document()
+    face = doc.sprite('face', size=(4, 1), palette={'eye': '#00f', 'skin': '#f00'})
+    face.rect('skin', 0, 0, 4, 1)
+    face.rect('left_eye', 0, 0, 1, 1, token='eye').points('left_eye', [[3, 0]])
+    assert face.regions['left_eye'] == {
+        'token': 'eye', 'union': [{'rect': [0, 0, 1, 1]}, {'points': [[3, 0]]}]}
+    pixels = doc.check().render('face').pixels
+    blue, red = bytes([0, 0, 255, 255]), bytes([255, 0, 0, 255])
+    assert pixels == blue + red * 2 + blue

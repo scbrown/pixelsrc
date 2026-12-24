@@ -464,14 +464,14 @@ pub fn export_godot(
 mod tests {
     use super::*;
     use crate::atlas::{AtlasAnimation, AtlasFrame};
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
     use tempfile::TempDir;
 
     fn create_test_metadata() -> AtlasMetadata {
         AtlasMetadata {
             image: "sprites.png".to_string(),
             size: [128, 128],
-            frames: HashMap::from([
+            frames: BTreeMap::from([
                 (
                     "player_idle".to_string(),
                     AtlasFrame {
@@ -509,7 +509,7 @@ mod tests {
                     },
                 ),
             ]),
-            animations: HashMap::from([(
+            animations: BTreeMap::from([(
                 "walk".to_string(),
                 AtlasAnimation {
                     frames: vec!["player_walk_1".to_string(), "player_walk_2".to_string()],
@@ -620,11 +620,11 @@ mod tests {
         let metadata = AtlasMetadata {
             image: "static.png".to_string(),
             size: [64, 64],
-            frames: HashMap::from([(
+            frames: BTreeMap::from([(
                 "icon".to_string(),
                 AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None, points: None },
             )]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let outputs = export_godot(&metadata, temp.path(), "res://ui").unwrap();
@@ -726,7 +726,7 @@ mod tests {
         let metadata = AtlasMetadata {
             image: "test.png".to_string(),
             size: [128, 64],
-            frames: HashMap::from([
+            frames: BTreeMap::from([
                 (
                     "frame1".to_string(),
                     AtlasFrame {
@@ -752,7 +752,7 @@ mod tests {
                     },
                 ),
             ]),
-            animations: HashMap::from([(
+            animations: BTreeMap::from([(
                 "test_anim".to_string(),
                 AtlasAnimation {
                     frames: vec!["frame1".to_string(), "frame2".to_string()],
@@ -820,7 +820,7 @@ mod tests {
         let metadata = AtlasMetadata {
             image: "multi.png".to_string(),
             size: [128, 64],
-            frames: HashMap::from([
+            frames: BTreeMap::from([
                 (
                     "idle_1".to_string(),
                     AtlasFrame {
@@ -870,7 +870,7 @@ mod tests {
                     },
                 ),
             ]),
-            animations: HashMap::from([
+            animations: BTreeMap::from([
                 (
                     "idle".to_string(),
                     AtlasAnimation {

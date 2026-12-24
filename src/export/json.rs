@@ -137,14 +137,14 @@ pub fn export_json(metadata: &AtlasMetadata, output_path: &Path, pretty: bool) -
 mod tests {
     use super::*;
     use crate::atlas::{AtlasAnimation, AtlasBox, AtlasFrame};
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
     use tempfile::TempDir;
 
     fn create_test_metadata() -> AtlasMetadata {
         AtlasMetadata {
             image: "test.png".to_string(),
             size: [64, 64],
-            frames: HashMap::from([
+            frames: BTreeMap::from([
                 (
                     "sprite1".to_string(),
                     AtlasFrame {
@@ -165,7 +165,7 @@ mod tests {
                         w: 16,
                         h: 16,
                         origin: Some([8, 16]),
-                        boxes: Some(HashMap::from([(
+                        boxes: Some(BTreeMap::from([(
                             "hit".to_string(),
                             AtlasBox { x: 2, y: 2, w: 12, h: 12 },
                         )])),
@@ -173,7 +173,7 @@ mod tests {
                     },
                 ),
             ]),
-            animations: HashMap::from([(
+            animations: BTreeMap::from([(
                 "idle".to_string(),
                 AtlasAnimation {
                     frames: vec!["sprite1".to_string(), "sprite2".to_string()],
@@ -301,11 +301,11 @@ mod tests {
         let metadata = AtlasMetadata {
             image: "simple.png".to_string(),
             size: [32, 32],
-            frames: HashMap::from([(
+            frames: BTreeMap::from([(
                 "sprite".to_string(),
                 AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: None, boxes: None, points: None },
             )]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let options = ExportOptions::default();
@@ -328,8 +328,8 @@ mod tests {
         let metadata = AtlasMetadata {
             image: "empty.png".to_string(),
             size: [0, 0],
-            frames: HashMap::new(),
-            animations: HashMap::new(),
+            frames: BTreeMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let options = ExportOptions::default();

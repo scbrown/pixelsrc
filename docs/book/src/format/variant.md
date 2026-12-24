@@ -90,6 +90,9 @@ An explicit palette retains the usual source-palette replacement behavior.
 Variants inherit the fully resolved regions and size of their base, including
 when that base itself derives from another sprite or is another variant.
 
+Variants are packed into [atlases](../exports/atlas.md#atlas-contents) like sprites,
+under their own names.
+
 ## Partial Overrides
 
 You don't need to override all colors. Only specify the tokens you want to change:

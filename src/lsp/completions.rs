@@ -162,6 +162,12 @@ pub fn get_modifier_completions() -> Vec<CompletionItem> {
             "\"auto-outline\": \"body\"",
         ),
         make_completion(
+            "token",
+            "Palette token that colors the region (default: its name)",
+            CompletionItemKind::PROPERTY,
+            "token: \"skin\"",
+        ),
+        make_completion(
             "connectivity",
             "Neighbors of auto-outline/inset: 8 (default) or 4 (open corners)",
             CompletionItemKind::PROPERTY,

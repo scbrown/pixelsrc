@@ -38,7 +38,7 @@ impl SpriteDiff {
     }
 }
 
-/// A geometric change to one region (token) between two sprites
+/// A change to one region between two sprites; `token` is the name of the region
 #[derive(Debug, Clone, PartialEq)]
 pub enum RegionChange {
     /// Region exists only in the second sprite
@@ -49,6 +49,8 @@ pub enum RegionChange {
     Shifted { token: String, dx: i32, dy: i32 },
     /// Shape changed: `differing` pixels in the symmetric difference
     Changed { token: String, differing: usize },
+    /// The region uses the color of another palette token
+    Recolored { token: String, old: String, new: String },
 }
 
 /// Change in sprite dimensions
@@ -194,6 +196,15 @@ fn diff_regions(a: &Sprite, b: &Sprite) -> Vec<RegionChange> {
             (Some(_), None) => changes.push(RegionChange::Removed { token: token.clone() }),
             (None, Some(_)) => changes.push(RegionChange::Added { token: token.clone() }),
             (Some(pa), Some(pb)) => {
+                let old = regions_a[token].color_token(token);
+                let new = regions_b[token].color_token(token);
+                if old != new {
+                    changes.push(RegionChange::Recolored {
+                        token: token.clone(),
+                        old: old.to_string(),
+                        new: new.to_string(),
+                    });
+                }
                 if pa == pb {
                     continue;
                 }
@@ -442,6 +453,9 @@ pub fn format_diff(name: &str, diff: &SpriteDiff, file_a: &str, file_b: &str) ->
                         token, differing
                     ));
                 }
+                RegionChange::Recolored { token, old, new } => {
+                    output.push(format!("  ~ {} token {} → {}", token, old, new));
+                }
             }
         }
     }
@@ -504,6 +518,23 @@ mod tests {
             vec![RegionChange::Shifted { token: "a".to_string(), dx: 0, dy: -1 }]
         );
         assert!(!diff.is_empty(), "a shifted region is a difference");
+    }
+
+    #[test]
+    fn test_region_token_change_detected() {
+        let a = sprite_with_regions("s", r#"{"a": {"rect": [4, 4, 3, 3]}}"#);
+        let b = sprite_with_regions("s", r#"{"a": {"token": "b", "rect": [4, 4, 3, 3]}}"#);
+        let palette = HashMap::new();
+        let diff = diff_sprites(&a, &b, &palette, &palette);
+        assert_eq!(
+            diff.region_changes,
+            vec![RegionChange::Recolored {
+                token: "a".to_string(),
+                old: "a".to_string(),
+                new: "b".to_string()
+            }]
+        );
+        assert!(format_diff("s", &diff, "a.pxl", "b.pxl").contains("a token a → b"));
     }
 
     #[test]

@@ -226,12 +226,12 @@ impl Suggester {
         // Get palette tokens
         let palette_tokens = self.get_palette_tokens(&sprite.palette);
 
-        // Analyze regions - collect all token names used as region keys
+        // Analyze regions - collect the palette tokens they use
         let mut all_tokens_used: HashSet<String> = HashSet::new();
 
         if let Some(regions) = &sprite.regions {
-            for token in regions.keys() {
-                all_tokens_used.insert(token.clone());
+            for (region, def) in regions {
+                all_tokens_used.insert(def.color_token(region).to_string());
             }
         }
 

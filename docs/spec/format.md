@@ -159,7 +159,7 @@ Defines a pixel art image using named regions.
   size: [width, height],
   palette: "string (required)",
   regions: {
-    token: { shape_definition }
+    name: { shape_definition }
   }
 }
 ```
@@ -171,7 +171,7 @@ Defines a pixel art image using named regions.
 | name | Yes | Unique identifier |
 | size | Yes | `[width, height]` in pixels |
 | palette | Yes | Palette name to use for colors |
-| regions | Yes | Map of token names to region definitions |
+| regions | Yes | Map of region names to region definitions |
 | background | No | Token to fill empty pixels (default: `_`) |
 | origin | No | Anchor point `[x, y]` for transforms |
 | metadata | No | Custom data passthrough |
@@ -199,6 +199,24 @@ Defines a pixel art image using named regions.
 
 Regions define shapes using geometric primitives.
 
+#### Name and Token
+
+The name of a region is also the palette token that colors it. A region with a
+`token` field takes the color of that token instead, and its name is free. Several
+regions can then share one color:
+
+```json5
+regions: {
+  skin: { rect: [0, 0, 8, 8] },
+  left_eye: { token: "eye", points: [[2, 3]] },
+  right_eye: { token: "eye", points: [[5, 3]] }
+}
+```
+
+References to a region, such as `inside(left_eye)`, `except`, `from` or `remove`,
+always use its name. Palettes, variant colors and `tokens` maps use the token. A
+missing token is reported like a missing region name, by the name of the token.
+
 #### Shape Primitives
 
 | Shape | Syntax | Description |
@@ -217,6 +235,7 @@ Regions define shapes using geometric primitives.
 
 | Modifier | Value | Description |
 |----------|-------|-------------|
+| `token` | `"token"` | Palette token of the region (default: its name) |
 | `symmetric` | `"x"`, `"y"` or `"xy"` | Mirror across axis |
 | `x` | `[min, max]` | Limit to column range |
 | `y` | `[min, max]` | Limit to row range |
@@ -435,6 +454,8 @@ Defines a color variation of an existing sprite.
 | name | Yes | Unique identifier for this variant |
 | base | Yes | Name of the sprite to derive from |
 | palette | Yes | Color overrides |
+
+A variant has its own frame in an atlas, like a sprite.
 
 ---
 

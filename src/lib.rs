@@ -39,6 +39,7 @@ pub mod animated_output;
 pub mod animation;
 pub mod antialias;
 pub mod atlas;
+mod atlas_sprites;
 mod attachments;
 pub mod build;
 pub mod cli;
