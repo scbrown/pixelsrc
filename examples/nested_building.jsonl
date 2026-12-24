@@ -1,4 +1,4 @@
-{"type": "palette", "name": "building_pal", "colors": {"{_}": "#00000000", "{wall}": "#886644", "{window}": "#88CCFF", "{roof}": "#AA4444"}}
+{"type": "palette", "name": "building_pal", "colors": {"_": "#00000000", "wall": "#886644", "window": "#88CCFF", "roof": "#AA4444"}}
 {"type": "sprite", "name": "wall_1", "palette": "building_pal", "size": [8, 16], "regions": {"wall": {"rect": [0, 0, 8, 16]}}}
 {"type": "sprite", "name": "window_1", "palette": "building_pal", "size": [8, 8], "regions": {"_": {"rect": [0, 0, 8, 8]}, "window": {"rect": [1, 1, 6, 6]}}}
 {"type": "sprite", "name": "roof_1", "palette": "building_pal", "size": [8, 8], "regions": {"roof": {"rect": [0, 0, 8, 8]}}}

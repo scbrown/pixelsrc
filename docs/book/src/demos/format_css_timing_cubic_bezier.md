@@ -10,7 +10,7 @@ Custom easing curve that creates a bounce-like motion.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "ball_colors", "colors": {"{_}": "#00000000", "{b}": "#FFFF00"}}
+{"type": "palette", "name": "ball_colors", "colors": {"_": "#00000000", "b": "#FFFF00"}}
 {"type": "sprite", "name": "ball_top", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_middle", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_bottom", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -31,7 +31,7 @@ Cubic-bezier with negative/positive y values for overshoot effect.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "ball_colors", "colors": {"{_}": "#00000000", "{b}": "#FFFF00"}}
+{"type": "palette", "name": "ball_colors", "colors": {"_": "#00000000", "b": "#FFFF00"}}
 {"type": "sprite", "name": "ball_top", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_middle", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_bottom", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -52,7 +52,7 @@ Cubic-bezier curve optimized for smooth deceleration.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "ball_colors", "colors": {"{_}": "#00000000", "{b}": "#FFFF00"}}
+{"type": "palette", "name": "ball_colors", "colors": {"_": "#00000000", "b": "#FFFF00"}}
 {"type": "sprite", "name": "ball_top", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_middle", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_bottom", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -73,7 +73,7 @@ Comparison of different cubic-bezier curves for various animation styles.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "ball_colors", "colors": {"{_}": "#00000000", "{b}": "#FFFF00"}}
+{"type": "palette", "name": "ball_colors", "colors": {"_": "#00000000", "b": "#FFFF00"}}
 {"type": "sprite", "name": "ball_top", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_middle", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_bottom", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}

@@ -36,6 +36,7 @@
     "face-pink-light": "#f07090",
     "face-peach": "#f0b090",
     "face-peach-light": "#ffd0b8",
+    "nose-tip": "#ffd0b8",
 
     // Shadows
     "shadow-deep": "#0a1820",
@@ -240,9 +241,12 @@
       z: 12,
     },
 
-    // Forehead highlight
+    // Forehead highlight and chin
     "face-yellow": {
-      rect: [24, 44, 52, 12],
+      union: [
+        { rect: [24, 44, 52, 12] },
+        { rect: [32, 96, 36, 8] },
+      ],
       z: 13,
     },
 
@@ -279,12 +283,6 @@
     "face-peach-light": {
       rect: [48, 68, 16, 12],
       z: 18,
-    },
-
-    // Chin
-    "face-yellow": {
-      rect: [32, 96, 36, 8],
-      z: 13,
     },
 
     // ========== SHADOWS ==========
@@ -508,7 +506,7 @@
     },
 
     // Nose tip
-    "face-peach-light": {
+    "nose-tip": {
       rect: [44, 86, 14, 4],
       z: 53,
     },

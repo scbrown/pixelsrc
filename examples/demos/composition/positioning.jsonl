@@ -1,4 +1,4 @@
-{"type": "palette", "name": "pos_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF", "{w}": "#FFFFFFFF"}}
+{"type": "palette", "name": "pos_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF", "w": "#FFFFFFFF"}}
 {"type": "sprite", "name": "pixel_red", "palette": "pos_pal", "size": [2, 2], "regions": {"r": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "pixel_green", "palette": "pos_pal", "size": [2, 2], "regions": {"g": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "pixel_blue", "palette": "pos_pal", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}

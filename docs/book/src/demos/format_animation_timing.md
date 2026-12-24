@@ -10,9 +10,9 @@ Animation with longer frame duration for slower, more deliberate movement.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "timing_pal", "colors": {"{_}": "#00000000", "{a}": "#FF0000", "{b}": "#00FF00"}}
-{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"{a}": {"rect": [0, 0, 2, 2]}}}
-{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"{b}": {"rect": [0, 0, 2, 2]}}}
+{"type": "palette", "name": "timing_pal", "colors": {"_": "#00000000", "a": "#FF0000", "b": "#00FF00"}}
+{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"a": {"rect": [0, 0, 2, 2]}}}
+{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "fast_blink", "frames": ["t1", "t2"], "duration": 50, "loop": true}
 {"type": "animation", "name": "slow_blink", "frames": ["t1", "t2"], "duration": 500, "loop": true}
 {"type": "animation", "name": "duration_ms", "frames": ["t1", "t2"], "duration": "250ms", "loop": true}
@@ -32,9 +32,9 @@ Animation duration specified as "250ms" string format.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "timing_pal", "colors": {"{_}": "#00000000", "{a}": "#FF0000", "{b}": "#00FF00"}}
-{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"{a}": {"rect": [0, 0, 2, 2]}}}
-{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"{b}": {"rect": [0, 0, 2, 2]}}}
+{"type": "palette", "name": "timing_pal", "colors": {"_": "#00000000", "a": "#FF0000", "b": "#00FF00"}}
+{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"a": {"rect": [0, 0, 2, 2]}}}
+{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "fast_blink", "frames": ["t1", "t2"], "duration": 50, "loop": true}
 {"type": "animation", "name": "slow_blink", "frames": ["t1", "t2"], "duration": 500, "loop": true}
 {"type": "animation", "name": "duration_ms", "frames": ["t1", "t2"], "duration": "250ms", "loop": true}
@@ -54,9 +54,9 @@ Animation duration specified as "1s" string format (converted to 1000ms).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "timing_pal", "colors": {"{_}": "#00000000", "{a}": "#FF0000", "{b}": "#00FF00"}}
-{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"{a}": {"rect": [0, 0, 2, 2]}}}
-{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"{b}": {"rect": [0, 0, 2, 2]}}}
+{"type": "palette", "name": "timing_pal", "colors": {"_": "#00000000", "a": "#FF0000", "b": "#00FF00"}}
+{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"a": {"rect": [0, 0, 2, 2]}}}
+{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "fast_blink", "frames": ["t1", "t2"], "duration": 50, "loop": true}
 {"type": "animation", "name": "slow_blink", "frames": ["t1", "t2"], "duration": 500, "loop": true}
 {"type": "animation", "name": "duration_ms", "frames": ["t1", "t2"], "duration": "250ms", "loop": true}
@@ -76,9 +76,9 @@ Animation without explicit duration defaults to 100ms per frame.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "timing_pal", "colors": {"{_}": "#00000000", "{a}": "#FF0000", "{b}": "#00FF00"}}
-{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"{a}": {"rect": [0, 0, 2, 2]}}}
-{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"{b}": {"rect": [0, 0, 2, 2]}}}
+{"type": "palette", "name": "timing_pal", "colors": {"_": "#00000000", "a": "#FF0000", "b": "#00FF00"}}
+{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"a": {"rect": [0, 0, 2, 2]}}}
+{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "fast_blink", "frames": ["t1", "t2"], "duration": 50, "loop": true}
 {"type": "animation", "name": "slow_blink", "frames": ["t1", "t2"], "duration": 500, "loop": true}
 {"type": "animation", "name": "duration_ms", "frames": ["t1", "t2"], "duration": "250ms", "loop": true}
@@ -98,9 +98,9 @@ Verify different timing values produce expected ordering.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "timing_pal", "colors": {"{_}": "#00000000", "{a}": "#FF0000", "{b}": "#00FF00"}}
-{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"{a}": {"rect": [0, 0, 2, 2]}}}
-{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"{b}": {"rect": [0, 0, 2, 2]}}}
+{"type": "palette", "name": "timing_pal", "colors": {"_": "#00000000", "a": "#FF0000", "b": "#00FF00"}}
+{"type": "sprite", "name": "t1", "size": [2, 2], "palette": "timing_pal", "regions": {"a": {"rect": [0, 0, 2, 2]}}}
+{"type": "sprite", "name": "t2", "size": [2, 2], "palette": "timing_pal", "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "fast_blink", "frames": ["t1", "t2"], "duration": 50, "loop": true}
 {"type": "animation", "name": "slow_blink", "frames": ["t1", "t2"], "duration": 500, "loop": true}
 {"type": "animation", "name": "duration_ms", "frames": ["t1", "t2"], "duration": "250ms", "loop": true}

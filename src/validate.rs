@@ -142,7 +142,7 @@ impl std::fmt::Display for IssueType {
 /// a repeated key, so this is unrecoverable downstream — it must be caught
 /// on the raw text. String-, escape- and comment-aware; nested objects
 /// (region definitions) are skipped by depth tracking.
-fn duplicate_region_keys(content: &str) -> Vec<String> {
+pub(crate) fn duplicate_region_keys(content: &str) -> Vec<String> {
     #[derive(PartialEq)]
     enum Mode {
         Seeking,   // looking for the `regions` key at sprite depth

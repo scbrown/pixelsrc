@@ -10,11 +10,11 @@ Animation with loop: false plays once and stops on last frame.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "loop_pal", "colors": {"{_}": "#00000000", "{1}": "#FF0000", "{2}": "#FF8800", "{3}": "#FFFF00", "{4}": "#00FF00"}}
-{"type": "sprite", "name": "l1", "size": [3, 3], "palette": "loop_pal", "regions": {"{1}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l2", "size": [3, 3], "palette": "loop_pal", "regions": {"{2}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l3", "size": [3, 3], "palette": "loop_pal", "regions": {"{3}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l4", "size": [3, 3], "palette": "loop_pal", "regions": {"{4}": {"rect": [0, 0, 3, 3]}}}
+{"type": "palette", "name": "loop_pal", "colors": {"_": "#00000000", "1": "#FF0000", "2": "#FF8800", "3": "#FFFF00", "4": "#00FF00"}}
+{"type": "sprite", "name": "l1", "size": [3, 3], "palette": "loop_pal", "regions": {"1": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l2", "size": [3, 3], "palette": "loop_pal", "regions": {"2": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l3", "size": [3, 3], "palette": "loop_pal", "regions": {"3": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l4", "size": [3, 3], "palette": "loop_pal", "regions": {"4": {"rect": [0, 0, 3, 3]}}}
 {"type": "animation", "name": "loop_forever", "frames": ["l1", "l2", "l3", "l4"], "duration": 100, "loop": true}
 {"type": "animation", "name": "play_once", "frames": ["l1", "l2", "l3", "l4"], "duration": 100, "loop": false}
 {"type": "animation", "name": "default_loop", "frames": ["l1", "l2", "l3"], "duration": 100}
@@ -32,11 +32,11 @@ Animation without explicit loop field defaults to looping.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "loop_pal", "colors": {"{_}": "#00000000", "{1}": "#FF0000", "{2}": "#FF8800", "{3}": "#FFFF00", "{4}": "#00FF00"}}
-{"type": "sprite", "name": "l1", "size": [3, 3], "palette": "loop_pal", "regions": {"{1}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l2", "size": [3, 3], "palette": "loop_pal", "regions": {"{2}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l3", "size": [3, 3], "palette": "loop_pal", "regions": {"{3}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l4", "size": [3, 3], "palette": "loop_pal", "regions": {"{4}": {"rect": [0, 0, 3, 3]}}}
+{"type": "palette", "name": "loop_pal", "colors": {"_": "#00000000", "1": "#FF0000", "2": "#FF8800", "3": "#FFFF00", "4": "#00FF00"}}
+{"type": "sprite", "name": "l1", "size": [3, 3], "palette": "loop_pal", "regions": {"1": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l2", "size": [3, 3], "palette": "loop_pal", "regions": {"2": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l3", "size": [3, 3], "palette": "loop_pal", "regions": {"3": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l4", "size": [3, 3], "palette": "loop_pal", "regions": {"4": {"rect": [0, 0, 3, 3]}}}
 {"type": "animation", "name": "loop_forever", "frames": ["l1", "l2", "l3", "l4"], "duration": 100, "loop": true}
 {"type": "animation", "name": "play_once", "frames": ["l1", "l2", "l3", "l4"], "duration": 100, "loop": false}
 {"type": "animation", "name": "default_loop", "frames": ["l1", "l2", "l3"], "duration": 100}
@@ -54,11 +54,11 @@ GIF export respects loop setting - looping GIF vs single-play GIF.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "loop_pal", "colors": {"{_}": "#00000000", "{1}": "#FF0000", "{2}": "#FF8800", "{3}": "#FFFF00", "{4}": "#00FF00"}}
-{"type": "sprite", "name": "l1", "size": [3, 3], "palette": "loop_pal", "regions": {"{1}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l2", "size": [3, 3], "palette": "loop_pal", "regions": {"{2}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l3", "size": [3, 3], "palette": "loop_pal", "regions": {"{3}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l4", "size": [3, 3], "palette": "loop_pal", "regions": {"{4}": {"rect": [0, 0, 3, 3]}}}
+{"type": "palette", "name": "loop_pal", "colors": {"_": "#00000000", "1": "#FF0000", "2": "#FF8800", "3": "#FFFF00", "4": "#00FF00"}}
+{"type": "sprite", "name": "l1", "size": [3, 3], "palette": "loop_pal", "regions": {"1": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l2", "size": [3, 3], "palette": "loop_pal", "regions": {"2": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l3", "size": [3, 3], "palette": "loop_pal", "regions": {"3": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l4", "size": [3, 3], "palette": "loop_pal", "regions": {"4": {"rect": [0, 0, 3, 3]}}}
 {"type": "animation", "name": "loop_forever", "frames": ["l1", "l2", "l3", "l4"], "duration": 100, "loop": true}
 {"type": "animation", "name": "play_once", "frames": ["l1", "l2", "l3", "l4"], "duration": 100, "loop": false}
 {"type": "animation", "name": "default_loop", "frames": ["l1", "l2", "l3"], "duration": 100}
@@ -76,11 +76,11 @@ Verify frames play in correct order for both loop modes.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "loop_pal", "colors": {"{_}": "#00000000", "{1}": "#FF0000", "{2}": "#FF8800", "{3}": "#FFFF00", "{4}": "#00FF00"}}
-{"type": "sprite", "name": "l1", "size": [3, 3], "palette": "loop_pal", "regions": {"{1}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l2", "size": [3, 3], "palette": "loop_pal", "regions": {"{2}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l3", "size": [3, 3], "palette": "loop_pal", "regions": {"{3}": {"rect": [0, 0, 3, 3]}}}
-{"type": "sprite", "name": "l4", "size": [3, 3], "palette": "loop_pal", "regions": {"{4}": {"rect": [0, 0, 3, 3]}}}
+{"type": "palette", "name": "loop_pal", "colors": {"_": "#00000000", "1": "#FF0000", "2": "#FF8800", "3": "#FFFF00", "4": "#00FF00"}}
+{"type": "sprite", "name": "l1", "size": [3, 3], "palette": "loop_pal", "regions": {"1": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l2", "size": [3, 3], "palette": "loop_pal", "regions": {"2": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l3", "size": [3, 3], "palette": "loop_pal", "regions": {"3": {"rect": [0, 0, 3, 3]}}}
+{"type": "sprite", "name": "l4", "size": [3, 3], "palette": "loop_pal", "regions": {"4": {"rect": [0, 0, 3, 3]}}}
 {"type": "animation", "name": "loop_forever", "frames": ["l1", "l2", "l3", "l4"], "duration": 100, "loop": true}
 {"type": "animation", "name": "play_once", "frames": ["l1", "l2", "l3", "l4"], "duration": 100, "loop": false}
 {"type": "animation", "name": "default_loop", "frames": ["l1", "l2", "l3"], "duration": 100}

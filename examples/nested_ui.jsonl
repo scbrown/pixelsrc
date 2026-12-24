@@ -1,4 +1,4 @@
-{"type": "palette", "name": "ui_pal", "colors": {"{_}": "#00000000", "{bg}": "#333344", "{border}": "#666688", "{text}": "#FFFFFF", "{accent}": "#44AAFF"}}
+{"type": "palette", "name": "ui_pal", "colors": {"_": "#00000000", "bg": "#333344", "border": "#666688", "text": "#FFFFFF", "accent": "#44AAFF"}}
 {"type": "sprite", "name": "button", "palette": "ui_pal", "size": [16, 8], "regions": {"bg": {"rect": [0, 0, 16, 8]}, "border": {"points": [[0, 0], [15, 0], [0, 7], [15, 7]]}}}
 {"type": "sprite", "name": "checkbox", "palette": "ui_pal", "size": [8, 8], "regions": {"border": {"rect": [0, 0, 8, 8]}, "bg": {"rect": [1, 1, 6, 6]}}}
 {"type": "sprite", "name": "slider_track", "palette": "ui_pal", "size": [32, 4], "regions": {"bg": {"rect": [0, 0, 32, 4]}}}
