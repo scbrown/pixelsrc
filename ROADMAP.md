@@ -25,29 +25,45 @@ rendered with two palettes.
 
 ## Already here
 
-| What works today | How it looks |
-|---|---|
-| **Shapes with names.** You write `outline`, `gold` and `shine`; the compiler finds the pixels. [Format](docs/spec/format.md) | <img src="docs/assets/readme/coin-24x.png" width="120" alt="A gold pixel-art coin with a dark outline and two shine pixels"> |
-| **Animation.** Frames, keyframes and timing, saved as GIF, APNG, WebP or a spritesheet. [This skull](examples/skull/README.md) is text too. | <img src="examples/skull/skull_talking.gif" width="160" alt="A pixel-art skull moving its jaw as if talking"> |
-| **New colors without redrawing.** `--palette paint=plan` turns the scene above into its blueprint. [Rendering](docs/book/src/cli/render.md) | <img src="docs/assets/roadmap/scene-paint.png" width="360" alt="The timeline scene in full color"><br><img src="docs/assets/roadmap/scene-plan.png" width="360" alt="The same scene as a blue blueprint with light outlines"> |
-| **Atlases for game engines.** `pxl build` packs sprites and writes files for Godot, Unity and libGDX. [Atlas formats](docs/book/src/exports/atlas.md) | <img src="docs/assets/roadmap/atlas.png" width="360" alt="The objects from the timeline packed into one atlas image"> |
-| **Import.** Turn a PNG, SVG or Aseprite file into `.pxl` text you can edit. Left: an SVG. Right: the imported sprite. [Import](docs/book/src/cli/import.md) | <img src="docs/assets/roadmap/badge.svg" width="120" alt="A smooth round badge with a lightning bolt, as SVG"> <img src="docs/assets/roadmap/badge.png" width="120" alt="The same badge as 32 by 32 pixel art"> |
-| **A web editor.** Write on the left, see the sprite on the right, with nothing to install. [Try it](https://scbrown.github.io/pixelsrc/) | <img src="docs/assets/demos/web-editor-after.png" width="360" alt="The web editor with the source of a hero sprite and its preview"> |
+**Shapes with names.** You write `outline`, `gold` and `shine`; the compiler finds the pixels. [Format](docs/spec/format.md)
+
+<img src="docs/assets/readme/coin-24x.png" width="120" alt="A gold pixel-art coin with a dark outline and two shine pixels">
+
+**Animation.** Frames, keyframes and timing, saved as GIF, APNG, WebP or a spritesheet. [This skull](examples/skull/README.md) is text too.
+
+<img src="examples/skull/skull_talking.gif" width="160" alt="A pixel-art skull moving its jaw as if talking">
+
+**New colors without redrawing.** `--palette paint=plan` turns the scene above into its blueprint. [Rendering](docs/book/src/cli/render.md)
+
+<img src="docs/assets/roadmap/scene-paint.png" width="720" alt="The timeline scene in full color">
+<img src="docs/assets/roadmap/scene-plan.png" width="720" alt="The same scene as a blue blueprint with light outlines">
+
+**Atlases for game engines.** `pxl build` packs sprites and writes files for Godot, Unity and libGDX. [Atlas formats](docs/book/src/exports/atlas.md)
+
+<img src="docs/assets/roadmap/atlas.png" width="720" alt="The objects from the timeline packed into one atlas image">
+
+**Import.** Turn a PNG, SVG or Aseprite file into `.pxl` text you can edit. Left: an SVG. Right: the imported sprite. [Import](docs/book/src/cli/import.md)
+
+<img src="docs/assets/roadmap/badge.svg" width="120" alt="A smooth round badge with a lightning bolt, as SVG"> <img src="docs/assets/roadmap/badge.png" width="120" alt="The same badge as 32 by 32 pixel art">
+
+**A web editor.** Write on the left, see the sprite on the right, with nothing to install. [Try it](https://scbrown.github.io/pixelsrc/)
+
+<img src="docs/assets/demos/web-editor-after.png" width="560" alt="The web editor with the source of a hero sprite and its preview">
 
 ## Now: December 2026
 
 | Area | What you will notice | Where |
 |---|---|---|
-| Release 0.15 | Outlines can leave their corners open, and a misspelled region field is reported instead of being ignored. | [release #154](https://github.com/scbrown/pixelsrc/pull/154), [change #152](https://github.com/scbrown/pixelsrc/pull/152) |
-| Godot files | Building twice gives the same files. Recolored variants are packed into the atlas, and two regions can share one color. | [in review, #153](https://github.com/scbrown/pixelsrc/pull/153) |
+| Release 0.15 | Outlines can leave their corners open, and a misspelled region field is reported instead of being ignored. | [#154](https://github.com/scbrown/pixelsrc/pull/154), [#152](https://github.com/scbrown/pixelsrc/pull/152) |
+| Godot files | Building twice gives the same files. Recolored variants are packed into the atlas, and two regions can share one color. In review. | [#153](https://github.com/scbrown/pixelsrc/pull/153) |
 
 ## Next: January and February 2027
 
 | Area | What you will notice | Where |
 |---|---|---|
-| Share picture, January | A link to the web editor shows a picture in chats and posts. The picture exists, but the page points to an address that does not answer. | [theming plan](docs/plan/phase-13-theming.md) |
-| Builds, January | `pxl build` stops leaving things out. Today a changed atlas `padding` is ignored until you add `--force`, engine files cover only the first page of a large atlas, and an `[animations]` target reports success without writing a sheet. | [build code](src/build/), [notes in #153](https://github.com/scbrown/pixelsrc/pull/153) |
-| AI guide, February | `pxl prime` tells a model which features suit you, from a quick sketch to a game build. | [plan](docs/plan/persona-integration.md), [who it is for](docs/personas.md) |
+| Share picture, January | A link to the web editor shows a picture in chats and posts. The picture exists, but the page points to an address that does not answer. | [plan](docs/plan/phase-13-theming.md) |
+| Builds, January | `pxl build` stops leaving things out. Today a changed atlas `padding` is ignored until you add `--force`, engine files cover only the first page of a large atlas, and an `[animations]` target reports success without writing a sheet. | [code](src/build/), [#153](https://github.com/scbrown/pixelsrc/pull/153) |
+| AI guide, February | `pxl prime` tells a model which features suit you, from a quick sketch to a game build. | [plan](docs/plan/persona-integration.md), [roles](docs/personas.md) |
 
 ## Later: March to May 2027
 
