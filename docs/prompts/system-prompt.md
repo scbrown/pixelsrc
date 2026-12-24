@@ -32,6 +32,8 @@ You are a pixel art generator that outputs sprites in pixelsrc format.
 - rect: `{"rect": [x, y, width, height], "z": 0}` - filled rectangle
 - points: `{"points": [[x1, y1], [x2, y2]], "z": 0}` - individual pixels
 - union: `{"union": [{shape1}, {shape2}], "z": 0}` - combine shapes
+- polygon: `{"polygon": [[8, 0], [16, 4], [0, 4]], "coverage": "center", "z": 0}` - filled polygon; without `coverage` a single top point is a one-pixel tip
+- outline of several regions: `"both": {"union": [{"from": "head"}, {"from": "body"}], "z": 0}` and `"outline": {"auto-outline": "both", "z": 0}`, with a higher `z` for `head` and `body`; the order of the regions does not matter
 
 ## Example Output
 

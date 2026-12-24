@@ -38,6 +38,14 @@ Coordinates are pixels. Shapes include `points: [[x,y],...]`, `line: [[x,y],...]
 {type:'sprite',name:'overlap',size:[8,8],palette:{body:'blue'},regions:{body:{base:{rect:[1,1,6,6]},intersect:[{circle:[4,4,3]}]}}}
 ```
 
+A polygon paints each corner as the pixel `[x,y]`, so a roof with one point at the
+top starts with a one-pixel tip. Add `coverage:'center'` to paint the pixels whose
+center is inside instead; corners are then grid points, as in SVG:
+
+```json5
+{type:'sprite',name:'roof',size:[16,4],palette:{roof:'brown'},regions:{roof:{polygon:[[8,0],[16,4],[0,4]],coverage:'center'}}}
+```
+
 `union` combines shapes; `base` with `subtract` removes shapes; `base` with
 `intersect` keeps their overlap. `fill: 'inside(outline)'` fills a named boundary.
 `except: ['eye']` removes another region, while `within` and `adjacent-to` declare
@@ -98,15 +106,28 @@ corners; add `connectivity:4` to leave them open like a hand-drawn outline.
 
 ### Derived Regions
 
-Use `from: 'body'` to derive a new region from an earlier region, keeping the
-source intact and choosing a separate palette token and `z`. Unknown or forward
-references are errors. For a reflection about a ground line use
+Use `from: 'body'` to derive a new region from another region, keeping the
+source intact and choosing a separate palette token and `z`. The source may be
+written earlier or later. Unknown names are errors, and regions that name each
+other in a circle are reported (`a -> b -> a`). For a reflection about a ground line use
 `{from:'body', origin:[0,8], transform:'scaleY(-1)'}`.
 
 ```json5
 {type:'sprite',name:'derived',size:[16,16],palette:{body:'gold',shadow:'#333'},regions:{
   body:{rect:[4,2,6,6],z:1},
   shadow:{from:'body',origin:[0,8],transform:'scaleY(-0.72) skewX(-27deg)',z:0},
+}}
+```
+
+One outline round several shapes needs no particular order. Regions are resolved
+by name; equal `z` paints in written order, so `both` stays below its sources here:
+
+```json5
+{type:'sprite',name:'figure',size:[16,16],palette:{outline:'black',both:'transparent',head:'gold',body:'blue'},regions:{
+  outline:{'auto-outline':'both'},
+  both:{union:[{from:'head'},{from:'body'}]},
+  head:{circle:[7,5,3]},
+  body:{rect:[4,8,7,5]},
 }}
 ```
 

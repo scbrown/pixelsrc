@@ -90,7 +90,7 @@ Key points:
 | `line` | `[[x1, y1], ...]` | Connected line |
 | `circle` | `[cx, cy, r]` | Filled circle |
 | `ellipse` | `[cx, cy, rx, ry]` | Filled ellipse |
-| `polygon` | `[[x, y], ...]` | Filled polygon |
+| `polygon` | `[[x, y], ...]` | Filled polygon ([`coverage`](../format/regions.md#polygon) picks its pixels) |
 
 ## Compound Shapes
 

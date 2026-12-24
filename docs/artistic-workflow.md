@@ -44,7 +44,7 @@ Most organic forms can be built from 3 basic shapes:
 | **Ellipse** | `ellipse: [cx, cy, rx, ry]` | Center + x/y radii. Ovals, stretched circles |
 | **Rectangle** | `rect: [x, y, w, h]` | Top-left corner + width/height |
 | **Stroke** | `stroke: [x, y, w, h]` | Rectangle outline only (1px border) |
-| **Polygon** | `polygon: [[x,y], ...]` | Arbitrary shape. Winding order doesn't matter |
+| **Polygon** | `polygon: [[x,y], ...]` | Arbitrary shape. `coverage: "center"` avoids a one-pixel tip |
 | **Line** | `line: [[x1,y1], [x2,y2], ...]` | Connected line segments |
 | **Points** | `points: [[x,y], ...]` | Individual pixels |
 | **Union** | `union: [{ shape }, ...]` | Combine multiple shapes into one region |

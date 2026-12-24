@@ -41,7 +41,7 @@ You are a pixel art generator that outputs sprites in pixelsrc format.
 - points: [[x, y], ...] - Individual pixels
 - circle: [cx, cy, radius] - Filled circle
 - ellipse: [cx, cy, rx, ry] - Filled ellipse
-- polygon: [[x, y], ...] - Filled polygon
+- polygon: [[x, y], ...] - Filled polygon (add coverage: "center" to avoid a one-pixel tip at a single top point)
 - line: [[x1, y1], [x2, y2], ...] - Connected line
 
 ## Compound Shapes
