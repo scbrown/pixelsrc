@@ -38,53 +38,58 @@ class Sprite:
         self.regions = {}
         self.fields = fields
 
-    def region(self, token, **shape):
+    def region(self, name, /, **shape):
         """Add any existing PXL region shape, compound operation or modifier.
 
-        Repeated tokens are combined with ``union``. Use hyphenated PXL modifier
+        The name is also the palette token of the region, unless ``token`` gives one.
+        Repeated names are combined with ``union``. Use hyphenated PXL modifier
         names through a dictionary, for example ``**{'auto-outline': 'body'}``.
         Geometry and palette checks run in :meth:`Document.check`.
         """
         if "source" in self.fields or self.fields.get("type") == "variant":
             raise ValueError(f"{self.name}: derived sprites cannot add regions")
-        token = token.strip("{}")
+        name = name.strip("{}")
         shape = copy.deepcopy(shape)
-        if token in self.regions:
-            shape = {"union": [self.regions[token], shape]}
-        self.regions[token] = shape
+        if name in self.regions:
+            old = self.regions[name]
+            tokens = [part.pop("token") for part in (old, shape) if "token" in part]
+            shape = {"union": [old, shape]}
+            if tokens:
+                shape["token"] = tokens[-1]
+        self.regions[name] = shape
         return self
 
-    def rect(self, token, x, y, width, height, **modifiers):
+    def rect(self, name, /, x, y, width, height, **modifiers):
         """Add a filled rectangle in pixel coordinates."""
-        return self.region(token, rect=[x, y, width, height], **modifiers)
+        return self.region(name, rect=[x, y, width, height], **modifiers)
 
-    def points(self, token, coordinates, **modifiers):
+    def points(self, name, /, coordinates, **modifiers):
         """Add individual pixels."""
-        return self.region(token, points=coordinates, **modifiers)
+        return self.region(name, points=coordinates, **modifiers)
 
-    def line(self, token, coordinates, **modifiers):
+    def line(self, name, /, coordinates, **modifiers):
         """Add a connected line through pixel coordinates."""
-        return self.region(token, line=coordinates, **modifiers)
+        return self.region(name, line=coordinates, **modifiers)
 
-    def polygon(self, token, coordinates, **modifiers):
+    def polygon(self, name, /, coordinates, **modifiers):
         """Add a filled polygon."""
-        return self.region(token, polygon=coordinates, **modifiers)
+        return self.region(name, polygon=coordinates, **modifiers)
 
-    def circle(self, token, cx, cy, radius, **modifiers):
+    def circle(self, name, /, cx, cy, radius, **modifiers):
         """Add a filled circle."""
-        return self.region(token, circle=[cx, cy, radius], **modifiers)
+        return self.region(name, circle=[cx, cy, radius], **modifiers)
 
-    def ellipse(self, token, cx, cy, rx, ry, **modifiers):
+    def ellipse(self, name, /, cx, cy, rx, ry, **modifiers):
         """Add a filled ellipse."""
-        return self.region(token, ellipse=[cx, cy, rx, ry], **modifiers)
+        return self.region(name, ellipse=[cx, cy, rx, ry], **modifiers)
 
-    def stroke(self, token, x, y, width, height, **modifiers):
+    def stroke(self, name, /, x, y, width, height, **modifiers):
         """Add a rectangular outline."""
-        return self.region(token, stroke=[x, y, width, height], **modifiers)
+        return self.region(name, stroke=[x, y, width, height], **modifiers)
 
-    def path(self, token, data, **modifiers):
+    def path(self, name, /, data, **modifiers):
         """Add an SVG path."""
-        return self.region(token, path=data, **modifiers)
+        return self.region(name, path=data, **modifiers)
 
     @classmethod
     def from_grid(cls, rows, *, document, name, palette):

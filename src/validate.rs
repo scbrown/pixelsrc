@@ -1014,8 +1014,8 @@ impl Validator {
         // Collect all tokens used in regions
         let mut all_tokens_used: HashSet<String> = HashSet::new();
         if let Some(regions) = &sprite.regions {
-            for token in regions.keys() {
-                all_tokens_used.insert(token.clone());
+            for (region, def) in regions {
+                all_tokens_used.insert(def.color_token(region).to_string());
             }
         }
 
@@ -1346,7 +1346,9 @@ impl Validator {
             if let Ok(resolved) = self.token_sprites.resolve(name, &self.token_palettes, false) {
                 let used = self.used_palette_tokens.entry(palette_name).or_default();
                 if let Some(regions) = resolved.regions {
-                    used.extend(regions.into_keys());
+                    used.extend(
+                        regions.iter().map(|(name, region)| region.color_token(name).to_string()),
+                    );
                 }
                 // Targets of remaps consume palette entries even though region names stay stable.
                 if let Some(sprite) = self.token_sprites.get_sprite(name) {

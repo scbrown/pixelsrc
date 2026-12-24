@@ -1,6 +1,6 @@
 # Sprite
 
-A sprite defines a pixel art image using named regions. Each region maps to a color token from the palette and describes its shape geometrically.
+A sprite defines a pixel art image using named regions. Each region takes the color of a palette token and describes its shape geometrically.
 
 ## Basic Syntax
 
@@ -11,8 +11,8 @@ A sprite defines a pixel art image using named regions. Each region maps to a co
   size: [width, height],
   palette: "string (required for direct sprites)",
   regions: {
-    token: { shape_definition },
-    token: { shape_definition },
+    name: { shape_definition },
+    name: { shape_definition },
   },
 }
 ```
@@ -25,7 +25,7 @@ A sprite defines a pixel art image using named regions. Each region maps to a co
 | `name` | Yes | Unique identifier |
 | `size` | Yes | `[width, height]` in pixels |
 | `palette` | For direct sprites | Palette name or inline colors; inherited when omitted with `source` or `extends` |
-| `regions` | Yes | Map of token names to region definitions |
+| `regions` | Yes | Map of region names to region definitions |
 
 ### Optional Fields
 
@@ -55,7 +55,7 @@ A sprite defines a pixel art image using named regions. Each region maps to a co
 
 ## Regions
 
-The `regions` field maps token names to shape definitions. Tokens must exist in the referenced palette.
+The `regions` field maps region names to shape definitions. The name is also the palette token of the region, unless it [sets `token`](regions.md#names-and-tokens). Tokens must exist in the referenced palette.
 
 ### Simple Shapes
 

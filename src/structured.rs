@@ -456,6 +456,7 @@ pub fn ignored_modifiers(region: &RegionDef) -> Vec<String> {
         .chain([&region.union, &region.subtract, &region.intersect].into_iter().flatten().flatten())
         .collect();
     for (is_set, field) in [
+        (nested.iter().any(|sub| sub.token.is_some()), "token"),
         (nested.iter().any(|sub| sub.z.is_some()), "z"),
         (nested.iter().any(|sub| sub.role.is_some()), "role"),
         (nested.iter().any(|sub| sub.within.is_some()), "within"),
@@ -854,7 +855,7 @@ fn apply_symmetric(
 ///
 /// * `name` - Sprite name (for error messages)
 /// * `size` - Sprite size [width, height]
-/// * `regions` - Map of token names to region definitions
+/// * `regions` - Map of region names to region definitions
 /// * `palette` - Map of token names to hex color strings
 ///
 /// # Returns
@@ -921,14 +922,15 @@ pub fn render_structured(
     region_order.sort_by_key(|(_, z)| *z);
 
     // Render regions in z-order
-    for (token, _z) in region_order {
-        if let Some(pixels) = rasterized_regions.get(&token) {
-            let color = if let Some(&rgba) = color_cache.get(&token) {
+    for (region, _z) in region_order {
+        if let Some(pixels) = rasterized_regions.get(&region) {
+            let token = regions[&region].color_token(&region);
+            let color = if let Some(&rgba) = color_cache.get(token) {
                 rgba
             } else {
                 warnings
                     .push(Warning::new(format!("Unknown token {} in sprite '{}'", token, name)));
-                color_cache.insert(token.clone(), MAGENTA);
+                color_cache.insert(token.to_string(), MAGENTA);
                 MAGENTA
             };
 

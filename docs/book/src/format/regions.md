@@ -1,6 +1,6 @@
 # Regions & Shapes
 
-Regions define the visual structure of a sprite using geometric primitives. Each region is a named area that maps to a color token from the palette.
+Regions define the visual structure of a sprite using geometric primitives. Each region is a named area that takes the color of a palette token.
 
 ## Overview
 
@@ -19,6 +19,33 @@ Regions define the visual structure of a sprite using geometric primitives. Each
 ```
 
 Unlike the legacy grid format, regions scale with semantic complexity rather than pixel count. A 64x64 sprite takes the same space as an 8x8 sprite if they have similar structure.
+
+### Names and tokens
+
+The name of a region is also its palette token: `skin` above has the color of the
+palette entry `skin`. Set `token` to give the region another entry, which leaves
+the name free. Several regions can then share one color:
+
+```json5
+{
+  type: "sprite",
+  name: "face",
+  size: [8, 8],
+  palette: { skin: "#ffcc99", eye: "#333333" },
+  regions: {
+    skin: { rect: [0, 0, 8, 8] },
+    left_eye: { token: "eye", points: [[2, 3]] },
+    right_eye: { token: "eye", points: [[5, 3]] }
+  }
+}
+```
+
+- References between regions, such as `fill: "inside(left_eye)"`, `except`, `from`,
+  `within` and the `remove` list of an `extends` sprite, use the name.
+- Palettes, the `palette` and `tokens` of a [variant](variant.md), `pxl mask` and
+  `pxl draw` use the token.
+- A token that the palette does not have is reported by its own name and drawn in
+  magenta, like a region name that is not in the palette.
 
 ## Shape Primitives
 
@@ -428,7 +455,7 @@ region still renders, and both `pxl render` and `pxl validate` warn; with
 | `to`, numeric `from` | `inset` |
 | `connectivity` | `inset`, `auto-outline` |
 | `seed` | a number needs `jitter`, `[x, y]` needs `fill` |
-| `z`, `role`, `within`, `adjacent-to` | a named region, not one nested in a compound |
+| `token`, `z`, `role`, `within`, `adjacent-to` | a named region, not one nested in a compound |
 
 A region draws one shape. A second shape field, or a compound operation next to
 a shape, is reported as well, for example `circle alongside rect`. A `jitter`

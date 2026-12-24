@@ -117,13 +117,12 @@ impl RenderOptions {
             let missing: BTreeSet<_> = resolved
                 .regions
                 .iter()
-                .flat_map(|r| r.keys())
+                .flatten()
+                .map(|(name, region)| region.color_token(name))
                 .filter(|token| {
-                    token.as_str() != "_"
-                        && token.as_str() != "{_}"
-                        && !resolved.palette.contains_key(*token)
+                    *token != "_" && *token != "{_}" && !resolved.palette.contains_key(*token)
                 })
-                .cloned()
+                .map(str::to_string)
                 .collect();
             if !missing.is_empty() {
                 errors.push(format!(
