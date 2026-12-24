@@ -20,7 +20,7 @@ pixels: it is not an image editor and does not replace Aseprite. The full versio
 
 The scene is drawn with pixelsrc. The painter walks over a blueprint and leaves the
 finished picture behind, but there is only one drawing: both are the same source
-([objects.pxl](docs/assets/roadmap/objects.pxl), [timeline.pxl](docs/assets/roadmap/timeline.pxl))
+([timeline.pxl](docs/assets/roadmap/timeline.pxl))
 rendered with two palettes.
 
 ## Already here
