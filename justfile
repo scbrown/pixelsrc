@@ -69,6 +69,14 @@ readme-assets pxl="pxl":
 readme-assets-check pxl="pxl":
     python3 scripts/render-readme.py --pxl {{quote(pxl)}} --check
 
+# Regenerate the roadmap timeline and pictures with released pxl 0.14.4
+roadmap-assets pxl="pxl":
+    python3 scripts/render-roadmap.py --pxl {{quote(pxl)}}
+
+# Check that the roadmap timeline and pictures match their pixelsrc source
+roadmap-assets-check pxl="pxl":
+    python3 scripts/render-roadmap.py --pxl {{quote(pxl)}} --check
+
 # List built-in palettes
 palettes:
     cargo run -- palettes list

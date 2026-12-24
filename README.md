@@ -212,7 +212,8 @@ just readme-assets-check # Fail if any README source or PNG is stale
 - **[Documentation Book](https://scbrown.github.io/pixelsrc/book/)** - Complete user guide with interactive examples
 - [Format Specification](docs/spec/format.md) - Complete format schema
 - [AI Primer](docs/primer.md) - Guide for AI generation
-- [Implementation Plan](docs/plan/README.md) - Roadmap and phase status
+- [Roadmap](ROADMAP.md) - What is here, what comes next, and a timeline
+- [Implementation Plan](docs/plan/README.md) - Design documents and phase status
 - [Vision & Philosophy](docs/VISION.md) - Design principles
 - [Contributing](CONTRIBUTING.md) - Development guide
 
