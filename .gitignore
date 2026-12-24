@@ -7,8 +7,6 @@ python/.venv/
 python/pixelsrc/*.so
 python/pixelsrc/__pycache__/
 python/tests/__pycache__/
-# maturin sdist output; unignored, the archive would include itself
-python/dist/
 
 # Gas Town (added by gt)
 .runtime/
