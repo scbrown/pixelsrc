@@ -21,8 +21,8 @@ BACKDROP = "// --- Backdrop"  # the things above this line go into the atlas
 VERSION = "0.14.4"
 
 MONTHS = [
-    ("Dec 2026", "now", [["Release 0.15"], ["Godot files that", "repeat exactly"]]),
-    ("Jan 2027", "next", [["A share picture", "that loads"], ["Builds that skip", "nothing"]]),
+    ("Dec 2026", "now", [["Release 0.15"], ["Builds that skip", "nothing"], ["A share picture"]]),
+    ("Jan 2027", "next", [["Animations in", "engine files"]]),
     ("Feb 2027", "next", [["An AI guide that", "knows your role"]]),
     ("Mar 2027", "later", [["Export to Tiled", "and CSS"]]),
     ("Apr 2027", "later", [["Tile edges", "that match"]]),
@@ -30,8 +30,8 @@ MONTHS = [
 ]
 BANDS = {"now": "#50FA7B", "next": "#8BE9FD", "later": "#BD93F9"}
 ALT = (
-    "Pixelsrc roadmap, December 2026 to May 2027. Now, December: release 0.15, and Godot files that "
-    "repeat exactly. Next, January: a share picture that loads, and builds that skip nothing. "
+    "Pixelsrc roadmap, December 2026 to May 2027. Now, December: release 0.15, builds that skip "
+    "nothing, and a share picture that loads. Next, January: animations in engine files. "
     "February: an AI guide that knows your role. Later, March: export to Tiled and CSS. "
     "April: tile edges that match. May: import that names what it sees."
 )

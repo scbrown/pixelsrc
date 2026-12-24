@@ -261,7 +261,7 @@ Create Open Graph image for social media link previews.
   - Sample pixel art sprite
   - Tagline: "GenAI-native pixel art format"
   - Dark background (Dracula theme)
-- Generated `website/og-image.png` (1280x640)
+- Generated `website/public/og-image.png` (1280x640)
 
 **Verification:**
 ```bash
@@ -294,15 +294,15 @@ Add favicon and OG meta tags to website HTML.
   <!-- Open Graph / Social -->
   <meta property="og:title" content="pixelsrc">
   <meta property="og:description" content="GenAI-native pixel art format">
-  <meta property="og:image" content="https://pixelsrc.dev/og-image.png">
-  <meta property="og:url" content="https://pixelsrc.dev">
+  <meta property="og:image" content="https://scbrown.github.io/pixelsrc/og-image.png">
+  <meta property="og:url" content="https://scbrown.github.io/pixelsrc/">
   <meta property="og:type" content="website">
 
   <!-- Twitter Card -->
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="pixelsrc">
   <meta name="twitter:description" content="GenAI-native pixel art format">
-  <meta name="twitter:image" content="https://pixelsrc.dev/og-image.png">
+  <meta name="twitter:image" content="https://scbrown.github.io/pixelsrc/og-image.png">
   ```
 - Fix casing: `Pixel<span>src</span>` → `pixel<span>src</span>`
 
@@ -336,7 +336,7 @@ Improve README visual presentation.
   - Add GIF demo of workflow (optional stretch goal)
   - Add "Made with pixelsrc" badge for community:
     ```markdown
-    [![Made with pixelsrc](https://img.shields.io/badge/made%20with-pixelsrc-BD93F9)](https://pixelsrc.dev)
+    [![Made with pixelsrc](https://img.shields.io/badge/made%20with-pixelsrc-BD93F9)](https://scbrown.github.io/pixelsrc/)
     ```
 - Copy scaled banner to `docs/assets/banner.png`
 

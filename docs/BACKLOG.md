@@ -502,6 +502,17 @@ metadata next to the packed atlas (also `atlas`, `atlas-aseprite` and
 `atlas-libgdx`), and `pxl build` atlas targets in `pxl.toml` can write a
 Godot 4 TileSet. See [Atlas Formats](book/src/exports/atlas.md).
 
+### Animations in Engine Files
+
+`pxl build` exports the sprites of an atlas to Godot and Unity, but not the animations
+in its source files, and warns about them. The exporters can already write
+`SpriteFrames`, `AnimationLibrary` and `.anim` files from atlas metadata.
+
+- Carry the animations of the sources over into the atlas metadata, with the
+  `file:sprite` frame names of an atlas with several source files
+- Unity clips that use sprites from more than one page
+- Two atlases that have an animation of the same name
+
 ### Tiled Export
 
 Export Tiled tileset format.

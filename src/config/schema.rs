@@ -334,7 +334,7 @@ fn default_godot_resource_path() -> String {
 }
 
 /// Unity export configuration
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UnityExportConfig {
     /// Enable Unity export
     #[serde(default)]
@@ -357,6 +357,20 @@ pub struct UnityExportConfig {
     /// Generate JSON metadata (for custom import scripts)
     #[serde(default = "default_true")]
     pub generate_json: bool,
+}
+
+impl Default for UnityExportConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            atlas_format: default_unity_format(),
+            pixels_per_unit: default_pixels_per_unit(),
+            filter_mode: FilterMode::default(),
+            generate_meta: true,
+            generate_anim: true,
+            generate_json: true,
+        }
+    }
 }
 
 fn default_unity_format() -> String {

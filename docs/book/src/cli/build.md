@@ -159,7 +159,8 @@ The build system processes files through a multi-stage pipeline:
 ### Incremental Builds
 
 The build system tracks file hashes and timestamps in a manifest file. On subsequent builds, it skips targets where:
-- Source files haven't changed
+- No source file of the project has changed, for targets that may use any of them
+- No setting in `pxl.toml` that affects the target has changed
 - Output files still exist
 - No dependencies have been rebuilt
 - The last build of the target had no warnings, so a warning shows up on every
@@ -191,7 +192,7 @@ max_size = [2048, 2048]
 
 [animations]
 sources = ["animations/**"]
-preview = true     # Generate GIF previews
+preview = true     # Generate GIF previews next to the spritesheets
 sheet_layout = "horizontal"
 
 [export.godot]
@@ -207,7 +208,9 @@ debounce_ms = 100
 clear_screen = true
 ```
 
-See [Configuration Reference](../reference/config.md) for complete options.
+See [Configuration Reference](../reference/config.md) for complete options, the files
+that each section writes, and the
+[settings that have no effect yet](../reference/config.md#settings-without-effect).
 
 ## Exit Codes
 

@@ -202,34 +202,3 @@ pub(crate) fn render_objects_frames(
         .collect::<Result<Vec<_>, _>>()?;
     Ok((frames, durations, animation.loops()))
 }
-
-/// Write a project's preview target using the configured container and scale.
-pub(crate) fn build_preview(
-    target: &crate::build::BuildTarget,
-    scale: u32,
-) -> Result<Vec<std::path::PathBuf>, String> {
-    let source = target.sources.first().ok_or("animation preview requires a source")?;
-    let text = std::fs::read_to_string(source).map_err(|e| e.to_string())?;
-    let parsed = crate::parser::parse_stream(std::io::Cursor::new(&text));
-    let name = parsed
-        .objects
-        .iter()
-        .find_map(|o| match o {
-            crate::models::TtpObject::Animation(a) => Some(a.name.as_str()),
-            _ => None,
-        })
-        .ok_or("No animation found for preview")?;
-    let format = match target.output.extension().and_then(|e| e.to_str()) {
-        Some("webp") => AnimationFormat::Webp,
-        Some("png") => AnimationFormat::Apng,
-        _ => AnimationFormat::Gif,
-    };
-    let scale =
-        u8::try_from(scale).ok().filter(|s| *s > 0).ok_or("preview_scale must be 1..=255")?;
-    let bytes = render_source(&text, name, format, scale)?;
-    if let Some(parent) = target.output.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
-    }
-    std::fs::write(&target.output, bytes).map_err(|e| e.to_string())?;
-    Ok(vec![target.output.clone()])
-}

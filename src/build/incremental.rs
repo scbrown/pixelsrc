@@ -10,8 +10,9 @@
 //!
 //! 1. Check if the target was previously built
 //! 2. Compare current source file hashes to recorded hashes
-//! 3. Verify all output files still exist
-//! 4. Skip the target if everything matches
+//! 3. Compare the settings and other files that the target uses
+//! 4. Verify all output files still exist
+//! 5. Skip the target if everything matches
 //!
 //! # Example
 //!
@@ -48,6 +49,8 @@ pub struct IncrementalBuild {
     fail_fast: bool,
     /// Whether to save the manifest after building
     save_manifest: bool,
+    /// Hash of the project's source files, as they were when the build started
+    project_files: Option<String>,
 }
 
 impl IncrementalBuild {
@@ -58,12 +61,26 @@ impl IncrementalBuild {
         let manifest =
             BuildManifest::load_from_dir(&context.out_dir()).ok().flatten().unwrap_or_default();
 
-        Self { context, manifest, force: false, fail_fast: false, save_manifest: true }
+        Self {
+            context,
+            manifest,
+            force: false,
+            fail_fast: false,
+            save_manifest: true,
+            project_files: None,
+        }
     }
 
     /// Create an incremental build with a pre-loaded manifest.
     pub fn with_manifest(context: BuildContext, manifest: BuildManifest) -> Self {
-        Self { context, manifest, force: false, fail_fast: false, save_manifest: true }
+        Self {
+            context,
+            manifest,
+            force: false,
+            fail_fast: false,
+            save_manifest: true,
+            project_files: None,
+        }
     }
 
     /// Set force mode (rebuild all targets regardless of manifest).
@@ -135,24 +152,25 @@ impl IncrementalBuild {
 
     /// Check if a target needs to be rebuilt.
     pub fn needs_rebuild(&self, target: &BuildTarget) -> Result<bool, ManifestError> {
-        if self.context.config().atlases.get(&target.name).is_some_and(|a| !a.palette.is_empty()) {
-            return Ok(true);
-        }
-        if target.kind == crate::build::TargetKind::Image
-            && self.manifest.target_options.get(&target.id)
-                != Some(&crate::build::images::options(&self.context, target))
+        if self.force
+            || self.manifest.target_options.get(&target.id) != Some(&self.fingerprint(target))
         {
-            return Ok(true);
-        }
-        // TileSet options and resource paths affect output independently of sprite sources.
-        if target.id.starts_with("export:tileset:") {
-            return Ok(true);
-        }
-        if self.force {
             return Ok(true);
         }
 
         self.manifest.needs_rebuild(&target.id, &target.sources)
+    }
+
+    /// What the target depends on besides its sources, such as settings.
+    fn fingerprint(&self, target: &BuildTarget) -> String {
+        use crate::build::fingerprint;
+        match &self.project_files {
+            Some(files) => fingerprint::of(&self.context, target, files),
+            None => {
+                let files = fingerprint::project_files(&self.context);
+                fingerprint::of(&self.context, target, &files)
+            }
+        }
     }
 
     /// Record a successful build in the manifest.
@@ -162,11 +180,7 @@ impl IncrementalBuild {
         outputs: &[PathBuf],
     ) -> Result<(), ManifestError> {
         self.manifest.record_build(&target.id, &target.sources, outputs)?;
-        if target.kind == crate::build::TargetKind::Image {
-            self.manifest
-                .target_options
-                .insert(target.id.clone(), crate::build::images::options(&self.context, target));
-        }
+        self.manifest.target_options.insert(target.id.clone(), self.fingerprint(target));
         Ok(())
     }
 
@@ -180,6 +194,7 @@ impl IncrementalBuild {
     /// Execute a build plan with incremental checking.
     fn execute_plan(&mut self, plan: &BuildPlan) -> Result<BuildResult, BuildError> {
         let mut result = BuildResult::new();
+        self.project_files = Some(crate::build::fingerprint::project_files(&self.context));
 
         // Get targets in build order
         let ordered = plan.build_order()?;
@@ -291,8 +306,8 @@ impl IncrementalBuild {
             TargetKind::Image => unreachable!("images use shared parsed sources"),
             TargetKind::Sprite => self.build_sprite(target).map(Built::from),
             TargetKind::Atlas => self.build_atlas(target),
-            TargetKind::Animation => self.build_animation(target).map(Built::from),
-            TargetKind::AnimationPreview => self.build_animation_preview(target).map(Built::from),
+            TargetKind::Animation => self.build_animation(target),
+            TargetKind::AnimationPreview => self.build_animation_preview(target),
             TargetKind::Export => self.build_export(target),
         }
     }
@@ -315,21 +330,13 @@ impl IncrementalBuild {
     }
 
     /// Build an animation target.
-    fn build_animation(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        for source in &target.sources {
-            if !source.exists() {
-                return Err(format!("Source file not found: {}", source.display()));
-            }
-        }
-        Ok(vec![target.output.clone()])
+    fn build_animation(&self, target: &BuildTarget) -> Result<Built, String> {
+        crate::build::animations::build_sheets(&self.context, target)
     }
 
     /// Build an animation preview target.
-    fn build_animation_preview(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        crate::animated_output::build_preview(
-            target,
-            self.context.config().animations.preview_scale,
-        )
+    fn build_animation_preview(&self, target: &BuildTarget) -> Result<Built, String> {
+        crate::build::animations::build_previews(&self.context, target)
     }
 
     /// Build an export target.

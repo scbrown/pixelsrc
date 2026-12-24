@@ -189,6 +189,9 @@ sources = ["sprites/characters/**"]
 antialias = { algorithm = "hq4x", strength = 0.7 }
 ```
 
+`pxl build` does not antialias yet. It reports enabled antialiasing for each atlas and
+animation sheet as a [setting without effect](config.md#settings-without-effect).
+
 ### Per-Sprite in Palette
 
 ```json5

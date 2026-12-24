@@ -24,6 +24,10 @@ By default, spritesheets use a horizontal layout (single row):
 
 For a 16x16 sprite with 4 frames, the output is 64x16 pixels.
 
+In a project, `pxl build` writes a sheet for every animation, and `sheet_layout`
+chooses `horizontal`, `vertical` or `grid`. See
+[`[animations]`](../reference/config.md#animations).
+
 ## Frame Dimensions
 
 All frames are padded to match the largest frame:

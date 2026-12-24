@@ -50,7 +50,10 @@ Limit atlas dimensions (useful for platform constraints):
 pxl render sprites.pxl --format atlas --max-size 512x512
 ```
 
-If sprites don't fit, multiple atlas pages are generated.
+If sprites don't fit, multiple atlas pages are generated: `sprites.png`,
+`sprites_1.png` and so on, each with its own metadata file. In a `pxl build` atlas the
+first `.json` file lists the files of all pages under `pages`, and the engine files
+cover all of them.
 
 ### Padding
 

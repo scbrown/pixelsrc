@@ -409,6 +409,9 @@ preview_format = "apng" # "gif" (default), "apng", or "webp"
 preview_scale = 1
 ```
 
+`pxl build` also writes a spritesheet of each animation to
+`build/animations/<file>.png` (`<file>_sheet.png` next to an APNG preview).
+
 APNG stores delays as a 16-bit numerator/denominator pair. Durations that cannot
 be represented exactly return an error. WebP supports delays up to 16777215 ms;
 frame dimensions are limited to 16384 pixels per side. Per-frame source overrides

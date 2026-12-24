@@ -195,7 +195,7 @@ pub fn pack_atlas(
                 config.max_size,
             ) {
                 let atlas_idx = atlases.len();
-                let image_name = if atlas_idx == 0 && sprites.len() <= config.max_size.0 as usize {
+                let image_name = if atlas_idx == 0 {
                     format!("{}.png", base_image_name)
                 } else {
                     format!("{}_{}.png", base_image_name, atlas_idx)
@@ -742,6 +742,18 @@ mod tests {
         let result_tiny = pack_atlas(&sprites, &config_tiny, "test");
         // Should create multiple atlases
         assert!(result_tiny.atlases.len() > 1);
+    }
+
+    #[test]
+    fn test_first_page_has_the_plain_name() {
+        // Also with more sprites than the page is wide.
+        let sprites: Vec<_> = (0..5)
+            .map(|i| make_solid_sprite(&format!("s{i}"), 2, 2, Rgba([255, 0, 0, 255])))
+            .collect();
+        let config = AtlasConfig { max_size: (2, 2), ..Default::default() };
+        let result = pack_atlas(&sprites, &config, "test");
+        let names: Vec<_> = result.atlases.iter().map(|(_, m)| m.image.as_str()).collect();
+        assert_eq!(names, ["test.png", "test_1.png", "test_2.png", "test_3.png", "test_4.png"]);
     }
 
     #[test]

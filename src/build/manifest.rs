@@ -95,7 +95,7 @@ pub struct BuildManifest {
     pub updated_at: String,
     /// Information about each built target
     pub targets: HashMap<String, TargetManifest>,
-    /// Per-target render configuration for incremental checks.
+    /// What each target depends on besides its sources, such as settings.
     #[serde(default)]
     pub target_options: HashMap<String, String>,
     /// Aggregate build statistics from the last build
@@ -575,7 +575,7 @@ impl TargetManifest {
 /// Compute a hash of a file's contents.
 ///
 /// Uses a simple but fast hash for build tracking purposes.
-fn hash_file(path: &Path) -> Result<String, ManifestError> {
+pub(crate) fn hash_file(path: &Path) -> Result<String, ManifestError> {
     let mut file = File::open(path)?;
     let mut contents = Vec::new();
     file.read_to_end(&mut contents)?;
@@ -586,7 +586,7 @@ fn hash_file(path: &Path) -> Result<String, ManifestError> {
 }
 
 /// FNV-1a hash algorithm.
-fn fnv1a_hash(data: &[u8]) -> u64 {
+pub(crate) fn fnv1a_hash(data: &[u8]) -> u64 {
     const FNV_OFFSET: u64 = 0xcbf29ce484222325;
     const FNV_PRIME: u64 = 0x100000001b3;
 

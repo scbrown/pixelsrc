@@ -50,6 +50,7 @@ pxl build
 
 The manifest file (`.pxl-manifest.json`) tracks:
 - Source file hashes
+- The settings that each target depends on
 - Output file paths
 - Build timestamps
 - Dependency relationships
@@ -123,14 +124,14 @@ Configure exports in `pxl.toml` to generate engine-specific files alongside your
 [export.godot]
 enabled = true
 resource_path = "res://assets/sprites"
-animation_player = true
-sprite_frames = true
 ```
 
 Generates:
-- `.tres` resource files for atlases
-- `AnimationPlayer` resources for animations
-- `SpriteFrames` resources for animated sprites
+- An `AtlasTexture` resource (`.tres`) for every sprite, on every page of an atlas
+
+`pxl build` does not export animations to engine files yet. It reports the animations
+that it leaves out. Use the [spritesheets](../reference/config.md#animations) that it
+writes for them.
 
 ### Unity Export
 
@@ -142,9 +143,8 @@ filter_mode = "point"  # or "bilinear"
 ```
 
 Generates:
-- `.asset` meta files for sprites
-- Sprite slicing data for atlases
-- Animation clips for animated sprites
+- `.asset` files with the sprites as JSON, one for each page of an atlas
+- `.png.meta` files with the sprite slices for Unity's texture importer
 
 ### libGDX Export
 
@@ -154,7 +154,7 @@ enabled = true
 ```
 
 Generates:
-- `.atlas` files in libGDX TexturePacker format
+- One `.atlas` file per atlas in libGDX TexturePacker format, with all its pages
 - Region definitions for sprite lookup
 
 ## Make / Justfile

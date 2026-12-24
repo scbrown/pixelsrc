@@ -794,7 +794,7 @@ Add plugin settings UI.
        linkContainer.createEl('br');
        linkContainer.createEl('a', {
          text: 'Online Editor',
-         href: 'https://pixelsrc.dev',
+         href: 'https://scbrown.github.io/pixelsrc/',
        });
      }
    }
@@ -871,7 +871,7 @@ Prepare and submit plugin for Obsidian Community Plugins.
    ## Links
 
    - [PixelSrc Documentation](https://github.com/user/pixelsrc)
-   - [Online Editor](https://pixelsrc.dev)
+   - [Online Editor](https://scbrown.github.io/pixelsrc/)
    - [Report Issues](https://github.com/user/obsidian-pixelsrc/issues)
 
    ## License

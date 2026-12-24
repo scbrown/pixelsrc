@@ -2,7 +2,7 @@
 
 The Pixelsrc web editor provides a browser-based environment for creating and previewing pixel art without installing anything.
 
-**Try it:** [pixelsrc.dev](https://pixelsrc.dev)
+**Try it:** [scbrown.github.io/pixelsrc](https://scbrown.github.io/pixelsrc/)
 
 ## Features
 
@@ -24,7 +24,7 @@ The editor has three main panels:
 
 ## Getting Started
 
-1. Open the [web editor](https://pixelsrc.dev)
+1. Open the [web editor](https://scbrown.github.io/pixelsrc/)
 2. Click an example from the Gallery to load it
 3. Modify the JSONL in the Editor panel
 4. Watch the Preview update in real-time
@@ -68,7 +68,7 @@ Recipients see your exact sprite when they open the link.
 
 **Example URL structure:**
 ```
-https://pixelsrc.dev/#eJyLVkrOz0nVUcpMUbJRKs9ILUpVslKKBQAkDgWV
+https://scbrown.github.io/pixelsrc/#eJyLVkrOz0nVUcpMUbJRKs9ILUpVslKKBQAkDgWV
 ```
 
 The hash contains compressed JSONL, keeping URLs reasonably short even for complex sprites.
@@ -109,7 +109,7 @@ Embed the editor in your own site using an iframe:
 
 ```html
 <iframe
-  src="https://pixelsrc.dev/#YOUR_COMPRESSED_HASH"
+  src="https://scbrown.github.io/pixelsrc/#YOUR_COMPRESSED_HASH"
   width="100%"
   height="600"
   style="border: 1px solid #ccc;"
