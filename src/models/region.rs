@@ -6,8 +6,12 @@ use super::palette::Role;
 use crate::antialias::RegionAAOverride;
 
 /// Jitter specification for controlled randomness.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq)]
 pub struct JitterSpec {
+    /// Fields jitter does not support; reported and kept like those of a region.
+    #[serde(flatten)]
+    pub unknown_fields: std::collections::BTreeMap<String, serde_json::Value>,
+
     /// Horizontal jitter range: [min, max]
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub x: Option<[i32; 2]>,
@@ -96,6 +100,12 @@ pub struct RegionDef {
     #[serde(skip)]
     pub svg_forms: std::collections::BTreeMap<String, serde_json::Value>,
 
+    /// Fields no region supports, such as a misspelled name. They have no effect
+    /// on the pixels; the renderer and the validator report them, and
+    /// serialization keeps them so that formatting a file never deletes them.
+    #[serde(flatten)]
+    pub unknown_fields: std::collections::BTreeMap<String, serde_json::Value>,
+
     /// Open SVG polyline, stroked with `stroke-width` or `thickness`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub polyline: Option<Vec<[u32; 2]>>,
@@ -171,7 +181,7 @@ pub struct RegionDef {
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub except: Option<Vec<String>>,
 
-    /// Generate outline around token
+    /// Generate outline around token (`thickness` wide, see `connectivity`)
     #[serde(skip_serializing_if = "Option::is_none", default, rename = "auto-outline")]
     pub auto_outline: Option<String>,
 
@@ -184,7 +194,8 @@ pub struct RegionDef {
     /// Exclusive boundary depth; omitted selects all deeper pixels.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub to: Option<u32>,
-    /// Neighbor connectivity for inward distance, 4 or 8 (default 8).
+    /// Neighbor connectivity of an `inset` or `auto-outline`, 4 or 8 (default 8).
+    /// An outline with 4 leaves the diagonal corners of its source open.
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub connectivity: Option<u8>,
 
@@ -197,11 +208,11 @@ pub struct RegionDef {
     pub offset: Option<[i32; 2]>,
 
     // Validation constraints (checked after all regions resolved)
-    /// Must be inside token's bounds
+    /// Must be inside token's bounding box (checked by the validator)
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub within: Option<String>,
 
-    /// Must touch token
+    /// Must touch or overlap token, diagonals included (checked by the validator)
     #[serde(skip_serializing_if = "Option::is_none", default, rename = "adjacent-to")]
     pub adjacent_to: Option<String>,
 

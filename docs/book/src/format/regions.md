@@ -284,15 +284,17 @@ Validate that region stays within another.
 ```json5
 pupil: {
   points: [[4, 6]],
-  within: "eye"  // compiler validates this
+  within: "eye"  // pxl validate checks this
 }
 ```
+
+The region must stay inside the bounding box of its target.
 
 Note: `within` is a validation constraint checked after all regions are resolved. It's distinct from `fill: "inside(X)"` which is a pixel-affecting operation.
 
 ### Adjacency Validation
 
-Ensure region touches another.
+Ensure region touches or overlaps another; diagonal neighbors count.
 
 ```json5
 shadow: {
@@ -401,13 +403,37 @@ otherwise the whole shape. Offsets come from `seed` (default `0`), so the same
 seed always gives the same picture, and a different seed gives a different one.
 Jitter applies after `repeat` and before `except`, `symmetric` and `translate`.
 
-### Fields that are parsed but not applied
+### Fields that have no effect
 
-`spacing` and `offset-alternate` without `repeat` are accepted by the parser
-but do not change the rendered pixels. The renderer prints
-`Region field '<name>' is not supported and was ignored`, and `pxl validate`
-reports an `ignored_modifier` warning (an error under `--strict`), including on
-regions nested inside `union`, `base`, `subtract` or `intersect`.
+A region field that cannot change the pixels is never dropped silently. The
+region still renders, and both `pxl render` and `pxl validate` warn; with
+`--strict` the warning is an error. This includes regions nested inside
+`union`, `base`, `subtract` or `intersect`.
+
+- **Unknown fields**, such as a misspelled name, are reported as
+  `Unknown region field '<name>' was ignored` by the renderer and as
+  `unknown_field` by the validator. `pxl fmt` keeps them.
+- **Known fields that do not apply to the region** are reported as
+  `Region field '<name>' is not supported and was ignored` by the renderer and
+  as `ignored_modifier` by the validator:
+
+| Field | Applies only to |
+|---|---|
+| `spacing`, `offset-alternate` | a region with `repeat` |
+| `thickness` | `line`, `polyline`, `stroke`, `auto-outline`, and a `path` with an open subpath |
+| `round` | `rect`, `stroke` |
+| `fill-rule` | `path` |
+| `offset` | `auto-shadow` |
+| `origin` | a region derived with `from: "name"` |
+| `to`, numeric `from` | `inset` |
+| `connectivity` | `inset`, `auto-outline` |
+| `seed` | a number needs `jitter`, `[x, y]` needs `fill` |
+| `z`, `role`, `within`, `adjacent-to` | a named region, not one nested in a compound |
+
+A region draws one shape. A second shape field, or a compound operation next to
+a shape, is reported as well, for example `circle alongside rect`. A `jitter`
+without `x` or `y`, a `symmetric` other than `"x"`, `"y"` or `"xy"`, and a
+region-level `antialias` also have no effect and are reported.
 
 ## Auto-Generation
 
@@ -437,9 +463,9 @@ depend on canvas clipping.
 ### Auto-Outline
 
 Generate a silhouette outline around another region. The source region is
-dilated outward (8-connected, so convex corners are filled) and the source is
-subtracted, leaving a band `thickness` pixels wide that surrounds it. Give the
-outline a lower `z` than its source so the source draws on top.
+dilated outward and the source is subtracted, leaving a band `thickness` pixels
+wide that surrounds it. Give the outline a lower `z` than its source so the
+source draws on top.
 
 ```json5
 regions: {
@@ -450,6 +476,36 @@ regions: {
 
 `thickness` defaults to `1`. The source must be defined and non-empty; if it is
 missing the region resolves to zero pixels and the validator flags it.
+
+`connectivity` selects which neighbors the outline takes. The default, `8`, also
+takes the diagonal ones, so convex corners are filled. `4` takes only the
+neighbors above, below, left and right, so the corners stay open, as in most
+hand-drawn outlines:
+
+```json5
+outline: { "auto-outline": "body", connectivity: 4 }
+```
+
+```
+connectivity: 8 (default)    connectivity: 4
+#####                        .###.
+#ooo#                        #ooo#
+#ooo#                        #ooo#
+#ooo#                        #ooo#
+#####                        .###.
+```
+
+With a `thickness` above `1` the corners of a 4-connected outline are cut as a
+diagonal staircase. Any other value is reported and the default is used.
+
+An outline that leaves the canvas is clipped, and `pxl validate` reports it. If
+that is intended, for example on a tile that joins its neighbor at the edge,
+limit the outline to the canvas with the `x` and `y` ranges:
+
+```json5
+// 16x16 tile whose body touches the left and right edges
+outline: { "auto-outline": "body", x: [0, 15] }
+```
 
 ### Auto-Shadow
 
@@ -476,7 +532,7 @@ Regions are processed in two passes:
 
 1. **Shape resolution** (dependency order): Each region is rasterized after its `fill`, `except`, `inset`, `auto-outline` and `auto-shadow` dependencies, including nested compound operations. A boundary may appear later in the source. Painting is a separate stable z sort over definition order.
 
-2. **Validation** (after all resolved): Constraints (`within`, `adjacent-to`) are checked. These can reference any region.
+2. **Validation** (after all resolved): `pxl validate` checks the constraints (`within`, `adjacent-to`). These can reference any region.
 
 This enables streaming while catching errors:
 ```json5

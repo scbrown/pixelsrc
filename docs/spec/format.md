@@ -217,15 +217,19 @@ Regions define shapes using geometric primitives.
 
 | Modifier | Value | Description |
 |----------|-------|-------------|
-| `symmetric` | `"x"`, `"y"`, `"xy"`, or number | Mirror across axis |
+| `symmetric` | `"x"`, `"y"` or `"xy"` | Mirror across axis |
 | `x` | `[min, max]` | Limit to column range |
 | `y` | `[min, max]` | Limit to row range |
 | `z` | number | Render order (higher = on top) |
 | `round` | number | Corner radius for rect/stroke |
 | `thickness` | number | Line/stroke thickness |
-| `within` | `"token"` | Validation: must be inside token |
-| `adjacent-to` | `"token"` | Validation: must touch token |
+| `within` | `"token"` | Validation: must be inside token's bounding box |
+| `adjacent-to` | `"token"` | Validation: must touch or overlap token (diagonals count) |
 | `except` | `["token", ...]` | Subtract these tokens' pixels |
+
+A field that no region supports, or that has no effect on the region it is set
+on (such as `round` on a `circle`, or a second shape), is ignored with a warning.
+With `--strict` it is an error.
 
 #### Compound Operations
 
@@ -322,6 +326,9 @@ grass: {
 ```json5
 // Auto-outline around a region
 outline: { "auto-outline": "body", thickness: 1 }
+
+// The same, with the diagonal corners left open (default connectivity: 8)
+outline: { "auto-outline": "body", connectivity: 4 }
 
 // Auto-shadow
 shadow: { "auto-shadow": "body", offset: [1, 1] }

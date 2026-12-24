@@ -5,7 +5,7 @@
 //! operations, then rasterized and rendered in z-order.
 
 use crate::color::parse_color;
-use crate::models::{RegionDef, RegionSeed, Role};
+use crate::models::{FillRule, RegionDef, RegionFrom, RegionSeed, Role};
 use crate::path::parse_subpaths;
 use crate::renderer::Warning;
 use crate::shapes::{
@@ -255,10 +255,11 @@ pub fn rasterize_region(
     } else if let Some(source_name) = &region.auto_outline {
         // Generate a silhouette outline: dilate the source region outward and
         // subtract the source, leaving a band `thickness` pixels wide that
-        // surrounds it. 8-connected so convex corners are filled.
+        // surrounds it. 8-connected by default, so convex corners are filled;
+        // `connectivity: 4` leaves them open.
         if let Some(source_pixels) = all_regions.get(source_name) {
             let thickness = region.thickness.unwrap_or(1) as i32;
-            let grown = dilate(source_pixels, thickness, true);
+            let grown = dilate(source_pixels, thickness, region.connectivity != Some(4));
             pixels = subtract(&grown, std::slice::from_ref(source_pixels));
         } else {
             warnings.push(Warning::new(format!(
@@ -343,6 +344,9 @@ pub fn rasterize_region(
             field
         )));
     }
+    for field in region.unknown_fields.keys() {
+        warnings.push(Warning::new(format!("Unknown region field '{}' was ignored", field)));
+    }
 
     // Handle 'except' modifier (subtract named regions)
     if let Some(except_tokens) = &region.except {
@@ -378,43 +382,128 @@ pub fn rasterize_region(
 /// Region fields that parse but have no effect on the rasterized pixels.
 ///
 /// Reported by the renderer and the validator, so a modifier is never dropped
-/// silently. `within` and `adjacent-to` are relationship constraints checked by
-/// the validator, not shape modifiers, so they are not listed here.
-pub fn ignored_modifiers(region: &RegionDef) -> Vec<&'static str> {
-    let mut fields = Vec::new();
-    if region.repeat.is_none() {
-        if region.spacing.is_some() {
-            fields.push("spacing");
+/// silently. Names no region supports are in `RegionDef::unknown_fields`.
+/// `within` and `adjacent-to` are constraints checked by the validator, not
+/// shape modifiers, so on a named region they are not listed here.
+pub fn ignored_modifiers(region: &RegionDef) -> Vec<String> {
+    let shapes = shape_fields(region);
+    let shape = shapes.first().copied().unwrap_or("");
+    let mut fields: Vec<String> = Vec::new();
+    let mut ignored = |is_ignored: bool, field: &str| {
+        if is_ignored {
+            fields.push(field.to_string());
         }
-        if region.offset_alternate.is_some() {
-            fields.push("offset-alternate");
+    };
+
+    ignored(region.repeat.is_none() && region.spacing.is_some(), "spacing");
+    ignored(region.repeat.is_none() && region.offset_alternate.is_some(), "offset-alternate");
+
+    // Modifiers that only some shapes read.
+    let strokes = match shape {
+        "line" | "polyline" | "stroke" | "auto-outline" => true,
+        // Only the open subpaths of a path are stroked.
+        "path" => region
+            .path
+            .as_deref()
+            .and_then(|path| parse_subpaths(path).ok())
+            .is_none_or(|subpaths| subpaths.iter().any(|subpath| !subpath.closed)),
+        _ => false,
+    };
+    ignored(region.thickness.is_some() && !strokes, "thickness");
+    ignored(region.round.is_some() && !matches!(shape, "rect" | "stroke"), "round");
+    ignored(region.fill_rule != FillRule::Nonzero && shape != "path", "fill-rule");
+    ignored(region.offset.is_some() && shape != "auto-shadow", "offset");
+    ignored(region.origin.is_some() && shape != "from", "origin");
+    ignored(
+        matches!(region.from, Some(RegionFrom::Depth(_))) && shape != "inset",
+        "numeric from without inset",
+    );
+    ignored(region.to.is_some() && shape != "inset", "to");
+    match region.connectivity {
+        Some(_) if !matches!(shape, "inset" | "auto-outline") => ignored(true, "connectivity"),
+        // An inset with a bad connectivity is an error of its own.
+        Some(value) if shape == "auto-outline" && !matches!(value, 4 | 8) => {
+            ignored(true, "connectivity other than 4 or 8");
         }
+        _ => {}
     }
-    fields.extend(ignored_operations(region));
+    match region.seed {
+        Some(RegionSeed::Random(_)) => {
+            ignored(region.jitter.is_none(), "numeric seed without jitter");
+        }
+        Some(RegionSeed::Fill(_)) => ignored(shape != "fill", "[x, y] seed without fill"),
+        None => {}
+    }
+    if let Some(jitter) = &region.jitter {
+        for field in jitter.unknown_fields.keys() {
+            ignored(true, &format!("jitter.{field}"));
+        }
+        ignored(jitter.x.is_none() && jitter.y.is_none(), "jitter without x or y");
+    }
+    ignored(
+        region.symmetric.as_deref().is_some_and(|axis| !matches!(axis, "x" | "y" | "xy" | "yx")),
+        "symmetric other than x, y or xy",
+    );
+
+    // Antialiasing overrides are only read from the project configuration.
+    ignored(region.antialias.is_some(), "antialias");
+
+    // A nested region only contributes pixels to the named region around it.
+    let nested: Vec<&RegionDef> = region
+        .base
+        .as_deref()
+        .into_iter()
+        .chain([&region.union, &region.subtract, &region.intersect].into_iter().flatten().flatten())
+        .collect();
+    for (is_set, field) in [
+        (nested.iter().any(|sub| sub.z.is_some()), "z"),
+        (nested.iter().any(|sub| sub.role.is_some()), "role"),
+        (nested.iter().any(|sub| sub.within.is_some()), "within"),
+        (nested.iter().any(|sub| sub.adjacent_to.is_some()), "adjacent-to"),
+    ] {
+        ignored(is_set, &format!("{field} on a nested region"));
+    }
+
+    // `rasterize_region` draws the first shape and never reaches the others.
+    for other in shapes.iter().skip(1) {
+        ignored(true, &format!("{other} alongside {shape}"));
+    }
+    for field in ignored_operations(region, !shapes.is_empty()) {
+        ignored(true, field);
+    }
     fields
+}
+
+/// Shape fields set on `region`, in the order `rasterize_region` looks at them.
+fn shape_fields(region: &RegionDef) -> Vec<&'static str> {
+    [
+        (matches!(region.from, Some(RegionFrom::Region(_))), "from"),
+        (region.points.is_some(), "points"),
+        (region.line.is_some(), "line"),
+        (region.polyline.is_some(), "polyline"),
+        (region.rect.is_some(), "rect"),
+        (region.stroke.is_some(), "stroke"),
+        (region.ellipse.is_some(), "ellipse"),
+        (region.circle.is_some(), "circle"),
+        (region.ring.is_some(), "ring"),
+        (region.arc.is_some(), "arc"),
+        (region.polygon.is_some(), "polygon"),
+        (region.path.is_some(), "path"),
+        (region.fill.is_some(), "fill"),
+        (region.inset.is_some(), "inset"),
+        (region.auto_shadow.is_some(), "auto-shadow"),
+        (region.auto_outline.is_some(), "auto-outline"),
+    ]
+    .into_iter()
+    .filter_map(|(is_set, field)| is_set.then_some(field))
+    .collect()
 }
 
 /// Compound operations `rasterize_region` never reaches for this region.
 ///
 /// A shape field wins over every compound operation, `union` wins over
 /// `base`/`intersect`/`subtract`, and `subtract` only applies to a `base`.
-fn ignored_operations(region: &RegionDef) -> Vec<&'static str> {
-    let has_shape = matches!(region.from, Some(crate::models::RegionFrom::Region(_)))
-        || region.points.is_some()
-        || region.line.is_some()
-        || region.polyline.is_some()
-        || region.rect.is_some()
-        || region.stroke.is_some()
-        || region.ellipse.is_some()
-        || region.circle.is_some()
-        || region.ring.is_some()
-        || region.arc.is_some()
-        || region.polygon.is_some()
-        || region.path.is_some()
-        || region.fill.is_some()
-        || region.inset.is_some()
-        || region.auto_shadow.is_some()
-        || region.auto_outline.is_some();
+fn ignored_operations(region: &RegionDef, has_shape: bool) -> Vec<&'static str> {
     let mut fields = Vec::new();
     if has_shape {
         if region.union.is_some() {

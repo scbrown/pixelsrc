@@ -17,7 +17,7 @@ Closed subpaths use `fill-rule:"nonzero"` (or `"evenodd"`); open paths use `thic
 Curves flatten at 0.25 pixel tolerance. Invalid paths report their parser cause.
 Compound regions use `union`, or `base` with `subtract`/`intersect`.
 `fill: 'inside(outline)'` fills a named boundary. `auto-outline` surrounds a
-source region; `auto-shadow` offsets it. `round` rounds corners and `thickness`
+source region (`connectivity: 4` leaves its corners open); `auto-shadow` offsets it. `round` rounds corners and `thickness`
 widens strokes/lines. `repeat: [2,2]` plus `spacing: [1,1]` tiles shapes.
 `translate: [dx,dy]` shifts pixels. Region `transform` uses exact integer
 translations/scales and quarter-turn rotations. Higher `z` draws on top.
