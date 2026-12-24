@@ -70,7 +70,8 @@ fn center(image: &RgbaImage) -> Option<[f64; 2]> {
             maxy = maxy.max(y);
         }
     }
-    (minx != u32::MAX).then(|| [(minx as f64 + maxx as f64) / 2., (miny as f64 + maxy as f64) / 2.])
+    (minx != u32::MAX)
+        .then_some([(minx as f64 + maxx as f64) / 2., (miny as f64 + maxy as f64) / 2.])
 }
 
 /// Parent motion follows the visible bounding-box center; explicit attachment
