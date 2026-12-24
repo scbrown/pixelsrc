@@ -3,9 +3,11 @@
 //! The pipeline coordinates the execution of build targets in the correct order.
 
 use crate::atlas::{pack_atlas, AtlasConfig as PackerConfig, AtlasMetadata, SpriteInput};
+use crate::build::atlas_pages;
 use crate::build::project_registry::ProjectRegistry;
 use crate::build::result::Built;
 use crate::build::{BuildContext, BuildPlan, BuildResult, BuildTarget, TargetKind, TargetResult};
+use crate::config::AtlasConfig;
 use crate::models::TtpObject;
 use crate::parser::parse_stream;
 use crate::registry::{PaletteRegistry, SpriteRegistry};
@@ -213,8 +215,8 @@ impl BuildPipeline {
             }
             TargetKind::Sprite => self.build_sprite(target, project_registry).map(Built::from),
             TargetKind::Atlas => self.build_atlas(target, project_registry),
-            TargetKind::Animation => self.build_animation(target).map(Built::from),
-            TargetKind::AnimationPreview => self.build_animation_preview(target).map(Built::from),
+            TargetKind::Animation => self.build_animation(target),
+            TargetKind::AnimationPreview => self.build_animation_preview(target),
             TargetKind::Export => self.build_export(target),
         };
 
@@ -528,6 +530,7 @@ impl BuildPipeline {
         let mut files: Vec<SourceFile> = Vec::new();
         // Index into `files`, name in that file, and name in the atlas.
         let mut entries: Vec<(usize, String, String)> = Vec::new();
+        let mut animations = BTreeSet::new();
 
         for source in &target.sources {
             // Parse the source file
@@ -557,6 +560,9 @@ impl BuildPipeline {
                         definitions.push(TtpObject::Sprite(s));
                     }
                     variant @ TtpObject::Variant(_) => definitions.push(variant),
+                    TtpObject::Animation(a) => {
+                        animations.insert(a.name);
+                    }
                     TtpObject::Import(imp) => {
                         file_imports.push(imp);
                     }
@@ -676,7 +682,8 @@ impl BuildPipeline {
             .collect::<Result<Vec<_>, String>>()?;
 
         let mut sprite_inputs: Vec<SpriteInput> = Vec::new();
-        let mut warnings = Vec::new();
+        let mut warnings = self.atlas_settings_without_effect(&target.name, atlas_config);
+        warnings.extend(self.animations_left_out(&target.name, &animations));
         for (input, sprite_warnings) in drawn {
             sprite_inputs.push(input);
             warnings.extend(sprite_warnings);
@@ -694,14 +701,6 @@ impl BuildPipeline {
                 ));
             }
         }
-        if is_strict && !warnings.is_empty() {
-            return Err(warnings.join("; "));
-        }
-        if is_verbose {
-            for warning in &warnings {
-                eprintln!("Warning: {}", warning);
-            }
-        }
 
         if sprite_inputs.is_empty() {
             return Err(format!("No sprites found in source files for atlas '{}'", target.name));
@@ -713,6 +712,39 @@ impl BuildPipeline {
 
         if result.atlases.is_empty() {
             return Err("Failed to pack any sprites into atlas".to_string());
+        }
+
+        for input in &sprite_inputs {
+            if !result.atlases.iter().any(|(_, page)| page.frames.contains_key(&input.name)) {
+                warnings.push(format!(
+                    "Atlas '{}' leaves out sprite '{}': {}x{} pixels and padding {} do not fit into max_size {}x{}",
+                    target.name,
+                    input.name,
+                    input.image.width(),
+                    input.image.height(),
+                    padding,
+                    atlas_config.max_size[0],
+                    atlas_config.max_size[1],
+                ));
+            }
+        }
+        if is_strict && !warnings.is_empty() {
+            return Err(warnings.join("; "));
+        }
+        if is_verbose {
+            for warning in &warnings {
+                eprintln!("Warning: {}", warning);
+            }
+        }
+
+        for (_, page) in result.atlases.iter().skip(1) {
+            let name = page.image.trim_end_matches(".png");
+            if self.context.config().atlases.contains_key(name) {
+                return Err(format!(
+                    "Atlas '{}' has a page '{}' that would overwrite the atlas of that name. Rename one of the atlases or increase max_size.",
+                    target.name, name
+                ));
+            }
         }
 
         if result.atlases.len() > 1 && self.context.config().exports.godot.tileset.is_some() {
@@ -727,39 +759,72 @@ impl BuildPipeline {
         let mut outputs = Vec::new();
         let out_dir = target.output.parent().unwrap_or_else(|| std::path::Path::new("."));
 
-        for (image, metadata) in &result.atlases {
+        let mut pages = Vec::new();
+        for (image, metadata) in result.atlases {
             // Save the PNG
             let png_path = out_dir.join(&metadata.image);
             image
                 .save(&png_path)
                 .map_err(|e| format!("Failed to save atlas PNG {}: {}", png_path.display(), e))?;
             outputs.push(png_path);
-
-            // Save the JSON metadata
-            let json_name = metadata.image.replace(".png", ".json");
-            let json_path = out_dir.join(&json_name);
-            let json_content = serde_json::to_string_pretty(&metadata)
-                .map_err(|e| format!("Failed to serialize atlas metadata: {}", e))?;
-            fs::write(&json_path, json_content).map_err(|e| {
-                format!("Failed to write atlas JSON {}: {}", json_path.display(), e)
-            })?;
-            outputs.push(json_path);
+            pages.push(metadata);
         }
+        outputs.extend(atlas_pages::write(out_dir, &pages)?);
 
         Ok(Built { outputs, warnings })
     }
 
-    /// Read the metadata of a built atlas, or `None` if there is no such file.
-    fn read_atlas(&self, name: &str) -> Result<Option<AtlasMetadata>, String> {
-        let path = self.context.out_dir().join(format!("{}.json", name));
-        if !path.exists() {
-            return Ok(None);
+    /// One message for each setting of an atlas that asks for something that does not
+    /// happen.
+    fn atlas_settings_without_effect(&self, name: &str, atlas: &AtlasConfig) -> Vec<String> {
+        let config = self.context.config();
+        let mut messages = Vec::new();
+        if atlas.nine_slice {
+            messages.push(format!(
+                "atlases.{name}.nine_slice has no effect: the atlas files have no nine-slice borders"
+            ));
         }
-        let json_content = fs::read_to_string(&path)
-            .map_err(|e| format!("Failed to read atlas metadata: {}", e))?;
-        serde_json::from_str(&json_content)
-            .map(Some)
-            .map_err(|e| format!("Failed to parse atlas metadata: {}", e))
+        if config.effective_antialias(atlas).enabled {
+            let section = match atlas.antialias {
+                Some(_) => format!("atlases.{name}.antialias"),
+                None => "defaults.antialias".to_string(),
+            };
+            messages.push(format!(
+                "{section} has no effect on atlas '{name}': pxl build does not antialias"
+            ));
+        }
+        let generic = &config.exports.generic;
+        if !generic.enabled {
+            messages.push(format!(
+                "export.generic.enabled = false has no effect: '{name}.json' is always written"
+            ));
+        }
+        messages.extend(format_without_effect("generic", &generic.atlas_format, "json"));
+        messages
+    }
+
+    /// A message if an engine export should have animations that the atlas does not
+    /// carry over from its sources.
+    fn animations_left_out(&self, atlas: &str, animations: &BTreeSet<String>) -> Option<String> {
+        let exports = &self.context.config().exports;
+        let mut settings = Vec::new();
+        if exports.godot.enabled {
+            settings.extend(exports.godot.sprite_frames.then_some("export.godot.sprite_frames"));
+            settings
+                .extend(exports.godot.animation_player.then_some("export.godot.animation_player"));
+        }
+        if exports.unity.enabled {
+            settings.extend(exports.unity.generate_anim.then_some("export.unity.generate_anim"));
+        }
+        if settings.is_empty() || animations.is_empty() {
+            return None;
+        }
+        let names: Vec<&str> = animations.iter().map(String::as_str).collect();
+        Some(format!(
+            "The engine files of atlas '{atlas}' leave out its animations ({}), because pxl build only exports sprites. Set {} to false to build without them.",
+            names.join(", "),
+            settings.join(" and ")
+        ))
     }
 
     /// Leave out the frames whose Godot resource another export writes.
@@ -771,19 +836,26 @@ impl BuildPipeline {
     fn drop_shared_godot_frames(
         &self,
         atlas_name: &str,
-        metadata: &mut AtlasMetadata,
+        pages: &mut [AtlasMetadata],
     ) -> Result<Vec<String>, String> {
         let config = self.context.config();
         let mut warnings = Vec::new();
         let others: BTreeSet<&String> = config.atlases.keys().collect();
         for other in others.into_iter().take_while(|other| other.as_str() < atlas_name) {
-            let Some(first) = self.read_atlas(other)? else { continue };
-            let shared: Vec<String> =
-                metadata.frames.keys().filter(|f| first.frames.contains_key(*f)).cloned().collect();
+            let Some(first) = atlas_pages::read(&self.context.out_dir(), other)? else { continue };
+            let in_first = |frame: &String| first.iter().any(|p| p.frames.contains_key(frame));
+            let shared: BTreeSet<String> = pages
+                .iter()
+                .flat_map(|page| page.frames.keys())
+                .filter(|frame| in_first(frame))
+                .cloned()
+                .collect();
             if shared.is_empty() {
                 continue;
             }
-            metadata.frames.retain(|frame, _| !first.frames.contains_key(frame));
+            for page in pages.iter_mut() {
+                page.frames.retain(|frame, _| !shared.contains(frame));
+            }
             let mut files: Vec<String> =
                 shared.iter().take(5).map(|frame| format!("godot/{}.tres", frame)).collect();
             if shared.len() > files.len() {
@@ -798,35 +870,24 @@ impl BuildPipeline {
     }
 
     /// Build an animation target.
-    fn build_animation(&self, target: &BuildTarget) -> Result<Vec<std::path::PathBuf>, String> {
-        // Animation building will be implemented by downstream tasks
-        for source in &target.sources {
-            if !source.exists() {
-                return Err(format!("Source file not found: {}", source.display()));
-            }
-        }
-        Ok(vec![target.output.clone()])
+    fn build_animation(&self, target: &BuildTarget) -> Result<Built, String> {
+        crate::build::animations::build_sheets(&self.context, target)
     }
 
     /// Build an animation preview target.
-    fn build_animation_preview(
-        &self,
-        target: &BuildTarget,
-    ) -> Result<Vec<std::path::PathBuf>, String> {
-        crate::animated_output::build_preview(
-            target,
-            self.context.config().animations.preview_scale,
-        )
+    fn build_animation_preview(&self, target: &BuildTarget) -> Result<Built, String> {
+        crate::build::animations::build_previews(&self.context, target)
     }
 
     /// Build an export target.
     ///
-    /// Export targets transform atlas metadata into game engine-specific formats.
+    /// Export targets transform the metadata of all pages of an atlas into game
+    /// engine-specific formats.
     /// The target ID format is "export:{format}:{atlas_name}".
     pub(crate) fn build_export(&self, target: &BuildTarget) -> Result<Built, String> {
         use crate::export::{
             godot::{GodotExportOptions, GodotExporter},
-            libgdx::{LibGdxExportOptions, LibGdxExporter},
+            libgdx::LibGdxExporter,
             unity::{UnityExportOptions, UnityExporter, UnityFilterMode},
         };
 
@@ -839,13 +900,22 @@ impl BuildPipeline {
         let atlas_name = parts[2];
 
         // Load the atlas metadata
-        let mut metadata = self.read_atlas(atlas_name)?.ok_or_else(|| {
+        let out_dir = self.context.out_dir();
+        let mut pages = atlas_pages::read(&out_dir, atlas_name)?.ok_or_else(|| {
             format!(
                 "Atlas metadata not found: {}. Build the atlas first.",
-                self.context.out_dir().join(format!("{}.json", atlas_name)).display()
+                out_dir.join(format!("{}.json", atlas_name)).display()
             )
         })?;
-        let mut warnings = Vec::new();
+        let exports = &self.context.config().exports;
+        let mut warnings: Vec<String> = match format {
+            "godot" => format_without_effect(format, &exports.godot.atlas_format, "godot"),
+            "unity" => format_without_effect(format, &exports.unity.atlas_format, "unity"),
+            "libgdx" => format_without_effect(format, &exports.libgdx.atlas_format, "libgdx"),
+            _ => None,
+        }
+        .into_iter()
+        .collect();
 
         // Ensure output directory exists
         if let Some(parent) = target.output.parent() {
@@ -856,12 +926,14 @@ impl BuildPipeline {
         // Export based on format
         let outputs = match format {
             "godot" => {
-                let has_frames = !metadata.frames.is_empty();
-                warnings = self.drop_shared_godot_frames(atlas_name, &mut metadata)?;
+                let has_frames = pages.iter().any(|page| !page.frames.is_empty());
+                warnings.extend(self.drop_shared_godot_frames(atlas_name, &mut pages)?);
                 if self.context.is_strict() && !warnings.is_empty() {
                     return Err(warnings.join("; "));
                 }
-                if has_frames && metadata.frames.is_empty() && metadata.animations.is_empty() {
+                if has_frames
+                    && pages.iter().all(|p| p.frames.is_empty() && p.animations.is_empty())
+                {
                     // Other atlases have all the resources.
                     return Ok(Built { outputs: Vec::new(), warnings });
                 }
@@ -884,15 +956,28 @@ impl BuildPipeline {
                 let output_dir =
                     target.output.parent().unwrap_or_else(|| std::path::Path::new("."));
 
-                exporter
-                    .export_godot(&metadata, output_dir, &options)
-                    .map_err(|e| format!("Godot export failed: {}", e))?
+                let mut outputs = Vec::new();
+                for page in &pages {
+                    outputs.extend(
+                        exporter
+                            .export_godot(page, output_dir, &options)
+                            .map_err(|e| format!("Godot export failed: {}", e))?,
+                    );
+                }
+                outputs
             }
             "tileset" => {
                 let config = &self.context.config().exports.godot;
                 let options = config.tileset.as_ref().ok_or("Missing Godot tileset options")?;
+                let [page] = pages.as_slice() else {
+                    return Err(format!(
+                        "Godot TileSet export requires a single atlas page, but atlas '{}' has {}",
+                        atlas_name,
+                        pages.len()
+                    ));
+                };
                 crate::export::godot_tileset::export_tileset(
-                    &metadata,
+                    page,
                     &target.output,
                     &config.resource_path,
                     options,
@@ -902,6 +987,9 @@ impl BuildPipeline {
             }
             "unity" => {
                 let config = &self.context.config().exports.unity;
+                if !config.generate_json && !config.generate_meta {
+                    return Err("export.unity writes nothing, because generate_json and generate_meta are false. Set enabled to false instead.".to_string());
+                }
                 let filter_mode = UnityFilterMode::from_config(&config.filter_mode);
                 let exporter = UnityExporter::new()
                     .with_pixels_per_unit(config.pixels_per_unit)
@@ -910,21 +998,30 @@ impl BuildPipeline {
                 let options = UnityExportOptions {
                     pixels_per_unit: config.pixels_per_unit,
                     filter_mode,
+                    generate_meta: config.generate_meta,
+                    generate_anim_files: config.generate_anim,
+                    generate_json: config.generate_json,
                     ..Default::default()
                 };
 
-                exporter
-                    .export_unity(&metadata, &target.output, &options)
-                    .map_err(|e| format!("Unity export failed: {}", e))?;
-
-                vec![target.output.clone()]
+                // Unity slices one texture per file, so each page has its own files.
+                let mut outputs = Vec::new();
+                for (index, page) in pages.iter().enumerate() {
+                    let output = match index {
+                        0 => target.output.clone(),
+                        _ => target.output.with_file_name(page.image.replace(".png", ".asset")),
+                    };
+                    outputs.extend(
+                        exporter
+                            .export_unity(page, &output, &options)
+                            .map_err(|e| format!("Unity export failed: {}", e))?,
+                    );
+                }
+                outputs
             }
             "libgdx" => {
-                let exporter = LibGdxExporter::new();
-                let options = LibGdxExportOptions::default();
-
-                exporter
-                    .export_libgdx(&metadata, &target.output, &options)
+                LibGdxExporter::new()
+                    .export_pages(&pages, &target.output)
                     .map_err(|e| format!("libGDX export failed: {}", e))?;
 
                 vec![target.output.clone()]
@@ -934,12 +1031,25 @@ impl BuildPipeline {
             }
         };
 
+        if self.context.is_strict() && !warnings.is_empty() {
+            return Err(warnings.join("; "));
+        }
         if outputs.is_empty() || outputs.iter().any(|path| !path.is_file()) {
             return Err(format!("Export target '{}' did not write its output files", target.id));
         }
 
         Ok(Built { outputs, warnings })
     }
+}
+
+/// A message if `atlas_format` of an export names a format that it does not write.
+fn format_without_effect(export: &str, format: &str, written: &str) -> Option<String> {
+    // Empty if pxl.toml does not have the section.
+    (!format.is_empty() && format != written).then(|| {
+        format!(
+            "export.{export}.atlas_format = \"{format}\" has no effect: the format is always \"{written}\""
+        )
+    })
 }
 
 /// Builder for configuring and running builds.

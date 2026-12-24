@@ -14,7 +14,7 @@ pixels: it is not an image editor and does not replace Aseprite. The full versio
 <p align="center">
   <picture>
     <source media="(max-width: 600px)" srcset="docs/assets/roadmap/timeline-phone.svg">
-    <img src="docs/assets/roadmap/timeline.svg" width="960" alt="Pixelsrc roadmap, December 2026 to May 2027. Now, December: release 0.15, and Godot files that repeat exactly. Next, January: a share picture that loads, and builds that skip nothing. February: an AI guide that knows your role. Later, March: export to Tiled and CSS. April: tile edges that match. May: import that names what it sees. The picture is a pixel-art landscape from a snowy night to a spring dawn. A small painter with a brush walks across it and turns a blueprint into the finished scene.">
+    <img src="docs/assets/roadmap/timeline.svg" width="960" alt="Pixelsrc roadmap, December 2026 to May 2027. Now, December: release 0.15, builds that skip nothing, and a share picture that loads. Next, January: animations in engine files. February: an AI guide that knows your role. Later, March: export to Tiled and CSS. April: tile edges that match. May: import that names what it sees. The picture is a pixel-art landscape from a snowy night to a spring dawn. A small painter with a brush walks across it and turns a blueprint into the finished scene.">
   </picture>
 </p>
 
@@ -56,13 +56,14 @@ rendered with two palettes.
 |---|---|---|
 | Release 0.15 | Outlines can leave their corners open, and a misspelled region field is reported instead of being ignored. | [#154](https://github.com/scbrown/pixelsrc/pull/154), [#152](https://github.com/scbrown/pixelsrc/pull/152) |
 | Godot files | Building twice gives the same files. Recolored variants are packed into the atlas, and two regions can share one color. Merged, and part of the next release. | [#153](https://github.com/scbrown/pixelsrc/pull/153) |
+| Complete builds | A changed setting such as the atlas `padding` takes effect without `--force`, engine files cover every page of a large atlas, and every animation gets its spritesheet. A setting that has no effect is reported. Part of the next release. | [settings](docs/book/src/reference/config.md#settings-without-effect), [code](src/build/) |
+| Share picture | A link to the web editor shows a picture in chats and posts. | [web editor](docs/book/src/integrations/web-editor.md) |
 
 ## Next: January and February 2027
 
 | Area | What you will notice | Where |
 |---|---|---|
-| Share picture, January | A link to the web editor shows a picture in chats and posts. The picture exists, but the page points to an address that does not answer. | [plan](docs/plan/phase-13-theming.md) |
-| Builds, January | `pxl build` stops leaving things out. Today a changed atlas `padding` is ignored until you add `--force`, engine files cover only the first page of a large atlas, and an `[animations]` target reports success without writing a sheet. | [code](src/build/), [#153](https://github.com/scbrown/pixelsrc/pull/153) |
+| Engine animations, January | `pxl build` writes your animations into the Godot and Unity files. Today those files hold only the sprites, and the build tells you which animations it left out. | [backlog](docs/BACKLOG.md#animations-in-engine-files) |
 | AI guide, February | `pxl prime` tells a model which features suit you, from a quick sketch to a game build. | [plan](docs/plan/persona-integration.md), [roles](docs/personas.md) |
 
 ## Later: March to May 2027

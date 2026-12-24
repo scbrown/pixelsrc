@@ -322,8 +322,8 @@ impl ParallelBuild {
                 .map(Built::from),
             TargetKind::Sprite => self.build_sprite(target).map(Built::from),
             TargetKind::Atlas => self.build_atlas(target),
-            TargetKind::Animation => self.build_animation(target).map(Built::from),
-            TargetKind::AnimationPreview => self.build_animation_preview(target).map(Built::from),
+            TargetKind::Animation => self.build_animation(target),
+            TargetKind::AnimationPreview => self.build_animation_preview(target),
             TargetKind::Export => self.build_export(target),
         };
 
@@ -364,21 +364,13 @@ impl ParallelBuild {
     }
 
     /// Build an animation target.
-    fn build_animation(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        for source in &target.sources {
-            if !source.exists() {
-                return Err(format!("Source file not found: {}", source.display()));
-            }
-        }
-        Ok(vec![target.output.clone()])
+    fn build_animation(&self, target: &BuildTarget) -> Result<Built, String> {
+        crate::build::animations::build_sheets(&self.context, target)
     }
 
     /// Build an animation preview target.
-    fn build_animation_preview(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
-        crate::animated_output::build_preview(
-            target,
-            self.context.config().animations.preview_scale,
-        )
+    fn build_animation_preview(&self, target: &BuildTarget) -> Result<Built, String> {
+        crate::build::animations::build_previews(&self.context, target)
     }
 
     /// Build an export target.

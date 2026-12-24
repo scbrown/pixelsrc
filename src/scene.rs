@@ -23,6 +23,26 @@ pub(crate) struct Scene {
     pub(crate) warnings: Vec<String>,
 }
 
+impl Scene {
+    /// A scene with everything that the given registries hold.
+    pub(crate) fn from_registries(
+        palettes: PaletteRegistry,
+        registry: SpriteRegistry,
+        compositions: HashMap<String, Composition>,
+    ) -> Self {
+        let sprites = registry.sprites().map(|(n, s)| (n.clone(), s.clone())).collect();
+        Self { palettes, registry, sprites, compositions, names: Vec::new(), warnings: Vec::new() }
+    }
+
+    pub(crate) fn palettes(&self) -> &PaletteRegistry {
+        &self.palettes
+    }
+
+    pub(crate) fn sprites(&self) -> &SpriteRegistry {
+        &self.registry
+    }
+}
+
 #[cfg(feature = "wasm")]
 pub(crate) fn load_scene(jsonl: &str) -> Scene {
     let parsed = parse_stream(Cursor::new(jsonl));

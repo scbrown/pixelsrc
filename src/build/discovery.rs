@@ -3,8 +3,9 @@
 //! Discovers `.pxl` and `.jsonl` source files based on glob patterns
 //! from the configuration.
 
+use crate::animated_output::AnimationFormat;
 use crate::build::{BuildContext, BuildPlan, BuildTarget};
-use crate::config::AtlasConfig;
+use crate::config::{AnimationsConfig, AtlasConfig};
 use glob::glob;
 use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -25,12 +26,17 @@ pub enum DiscoveryError {
 ///
 /// # Arguments
 /// - `base_dir` - Base directory to resolve patterns from
-/// - `pattern` - Glob pattern to match
+/// - `pattern` - Glob pattern to match. A trailing `**` matches every file below
+///   that directory.
 ///
 /// # Returns
 /// List of matching file paths.
 pub fn discover_files(base_dir: &Path, pattern: &str) -> Result<Vec<PathBuf>, DiscoveryError> {
-    let full_pattern = base_dir.join(pattern);
+    let mut full_pattern = base_dir.join(pattern);
+    if full_pattern.ends_with("**") {
+        // On its own, a trailing `**` matches directories but no files.
+        full_pattern.push("*");
+    }
     let pattern_str = full_pattern.to_string_lossy();
 
     let paths =
@@ -137,22 +143,37 @@ pub fn create_build_plan(ctx: &BuildContext) -> Result<BuildPlan, DiscoveryError
     }
 
     // Create animation targets
-    let anim_sources = discover_animation_sources(ctx)?;
-    for source in anim_sources {
+    let animations = &ctx.config().animations;
+    let preview_extension = match animations.preview_format {
+        AnimationFormat::Gif => "gif",
+        AnimationFormat::Apng => "png",
+        AnimationFormat::Webp => "webp",
+    };
+    // An APNG preview has the name that the sheet has otherwise.
+    let sheet_suffix = if animations.preview && preview_extension == "png" { "_sheet" } else { "" };
+
+    // Files with the same name in different directories share one target.
+    let mut anim_sources: BTreeMap<String, Vec<PathBuf>> = BTreeMap::new();
+    for source in discover_animation_sources(ctx)? {
         let name = source.file_stem().and_then(|s| s.to_str()).unwrap_or("unnamed").to_string();
+        anim_sources.entry(name).or_default().push(source);
+    }
+    // Keep a declared target without files, so that execution reports it.
+    if anim_sources.is_empty() && animations.sources != AnimationsConfig::default().sources {
+        anim_sources.insert("none".to_string(), Vec::new());
+    }
+    for (name, sources) in anim_sources {
+        let directory = out_dir.join("animations");
+        let sheet = directory.join(format!("{name}{sheet_suffix}.png"));
+        let mut target = BuildTarget::animation(name.clone(), PathBuf::new(), sheet);
+        target.sources = sources.clone();
+        plan.add_target(target);
 
-        let output = out_dir.join("animations").join(format!("{}.png", name));
-        plan.add_target(BuildTarget::animation(name.clone(), source.clone(), output.clone()));
-
-        // Add preview target if enabled
-        if ctx.config().animations.preview {
-            let extension = match ctx.config().animations.preview_format {
-                crate::animated_output::AnimationFormat::Gif => "gif",
-                crate::animated_output::AnimationFormat::Apng => "png",
-                crate::animated_output::AnimationFormat::Webp => "webp",
-            };
-            let preview_output = out_dir.join("animations").join(format!("{name}.{extension}"));
-            plan.add_target(BuildTarget::animation_preview(name, source, preview_output));
+        if animations.preview {
+            let preview = directory.join(format!("{name}.{preview_extension}"));
+            let mut target = BuildTarget::animation_preview(name, PathBuf::new(), preview);
+            target.sources = sources;
+            plan.add_target(target);
         }
     }
 
@@ -281,6 +302,17 @@ mod tests {
 
         let files = discover_files(temp.path(), "**/*.pxl").unwrap();
         assert_eq!(files.len(), 3);
+    }
+
+    #[test]
+    fn test_discover_files_below_a_directory() {
+        let temp = TempDir::new().unwrap();
+        create_test_file(temp.path(), "a.pxl");
+        create_test_file(temp.path(), "sub/b.pxl");
+        create_test_file(temp.path(), "sub/deep/c.pxl");
+
+        assert_eq!(discover_files(temp.path(), "sub/**").unwrap().len(), 2);
+        assert_eq!(discover_files(temp.path(), "**").unwrap().len(), 3);
     }
 
     #[test]

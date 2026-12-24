@@ -24,8 +24,11 @@
 //! println!("Built {} targets", result.targets_built);
 //! ```
 
+pub(crate) mod animations;
+pub(crate) mod atlas_pages;
 pub mod context;
 pub mod discovery;
+pub(crate) mod fingerprint;
 pub(crate) mod images;
 pub mod incremental;
 pub mod manifest;

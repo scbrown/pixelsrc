@@ -29,6 +29,8 @@
 //!   index: 0
 //! ```
 //!
+//! An atlas with several pages is one file, with a blank line between the pages.
+//!
 //! This format is directly loadable by libGDX's `TextureAtlas` class.
 
 use crate::atlas::AtlasMetadata;
@@ -194,6 +196,15 @@ impl LibGdxExporter {
         let mut file = File::create(output_path)?;
         file.write_all(content.as_bytes())?;
 
+        Ok(())
+    }
+
+    /// Export an atlas with several pages to one libGDX file.
+    pub fn export_pages(&self, pages: &[AtlasMetadata], output_path: &Path) -> Result<()> {
+        // A blank line ends a page.
+        let content: Vec<String> =
+            pages.iter().map(|page| self.generate_atlas_content(page)).collect();
+        std::fs::write(output_path, content.join("\n"))?;
         Ok(())
     }
 
