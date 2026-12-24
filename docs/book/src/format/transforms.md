@@ -56,7 +56,7 @@ Position offset using translate(x, y), translateX(x), translateY(y).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "arrow_pal", "colors": {"{_}": "#00000000", "{a}": "#FF0000"}}
+{"type": "palette", "name": "arrow_pal", "colors": {"_": "#00000000", "a": "#FF0000"}}
 {"type": "sprite", "name": "arrow_right", "palette": "arrow_pal", "size": [2, 2], "regions": {"a": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "arrow_base", "palette": "arrow_pal", "size": [2, 2], "regions": {"a": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "slide_right", "duration": "500ms", "keyframes": {"0%": {"sprite": "arrow_base", "transform": "translate(0, 0)"}, "100%": {"sprite": "arrow_right", "transform": "translate(8px, 0)"}}}
@@ -93,7 +93,7 @@ Rotation using rotate(deg) - pixel art supports 90, 180, 270 degrees.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "shape_pal", "colors": {"{_}": "#00000000", "{s}": "#00FF00"}}
+{"type": "palette", "name": "shape_pal", "colors": {"_": "#00000000", "s": "#00FF00"}}
 {"type": "sprite", "name": "L_shape", "palette": "shape_pal", "size": [2, 2], "regions": {"s": {"points": [[0, 0], [0, 1], [1, 1]]}}}
 {"type": "sprite", "name": "arrow_up", "palette": "shape_pal", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "rotate_90", "duration": "500ms", "keyframes": {"0%": {"sprite": "L_shape", "transform": "rotate(0deg)"}, "100%": {"sprite": "L_shape", "transform": "rotate(90deg)"}}}
@@ -136,7 +136,7 @@ Scaling using scale(s), scale(x, y), scaleX(x), scaleY(y).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "scale_pal", "colors": {"{_}": "#00000000", "{d}": "#0000FF"}}
+{"type": "palette", "name": "scale_pal", "colors": {"_": "#00000000", "d": "#0000FF"}}
 {"type": "sprite", "name": "dot", "palette": "scale_pal", "size": [1, 1], "regions": {"d": {"points": [[0, 0]]}}}
 {"type": "sprite", "name": "square", "palette": "scale_pal", "size": [2, 2], "regions": {"d": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "scale_up", "duration": "500ms", "keyframes": {"0%": {"sprite": "dot", "transform": "scale(1)"}, "100%": {"sprite": "dot", "transform": "scale(4)"}}}
@@ -192,7 +192,7 @@ Flipping sprites using scaleX(-1) and scaleY(-1).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "flip_pal", "colors": {"{_}": "#00000000", "{f}": "#FF00FF"}}
+{"type": "palette", "name": "flip_pal", "colors": {"_": "#00000000", "f": "#FF00FF"}}
 {"type": "sprite", "name": "face_right", "palette": "flip_pal", "size": [2, 2], "regions": {"f": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "arrow_left", "palette": "flip_pal", "size": [2, 2], "regions": {"f": {"rect": [0, 0, 2, 2]}}}
 {"type": "animation", "name": "flip_horizontal", "duration": "500ms", "keyframes": {"0%": {"sprite": "face_right", "transform": "scaleX(1)"}, "100%": {"sprite": "face_right", "transform": "scaleX(-1)"}}}
@@ -497,12 +497,12 @@ Transforms apply in array order: first sel-out, then dither.
 
 ```json
 {"type": "palette", "name": "character", "colors": {
-  "{_}": "#00000000",
-  "{skin}": "#FFCC99",
-  "{skin_dark}": "#CC9966",
-  "{hair}": "#8B4513",
-  "{hair_dark}": "#5C2E0A",
-  "{outline}": "#000000"
+  "_": "#00000000",
+  "skin": "#FFCC99",
+  "skin_dark": "#CC9966",
+  "hair": "#8B4513",
+  "hair_dark": "#5C2E0A",
+  "outline": "#000000"
 }}
 
 {"type": "sprite", "name": "hero_raw", "size": [7, 5], "palette": "character", "regions": {
@@ -512,9 +512,9 @@ Transforms apply in array order: first sel-out, then dither.
 
 {"type": "sprite", "name": "hero", "source": "hero_raw", "transform": [
   {"op": "sel-out", "mapping": {
-    "{skin}": "{skin_dark}",
-    "{hair}": "{hair_dark}",
-    "*": "{outline}"
+    "skin": "skin_dark",
+    "hair": "hair_dark",
+    "*": "outline"
   }}
 ]}
 ```

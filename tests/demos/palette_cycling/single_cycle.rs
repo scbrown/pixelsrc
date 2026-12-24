@@ -27,8 +27,8 @@ fn test_palette_cycle_single() {
     // Verify cycle properties
     let cycle = &cycles[0];
     assert_eq!(cycle.tokens.len(), 4, "Cycle should have 4 tokens");
-    assert_eq!(cycle.tokens[0], "{c1}");
-    assert_eq!(cycle.tokens[3], "{c4}");
+    assert_eq!(cycle.tokens[0], "c1");
+    assert_eq!(cycle.tokens[3], "c4");
     assert_eq!(cycle.duration, Some(200), "Cycle duration should be 200ms");
 
     // Verify using helper
@@ -52,7 +52,7 @@ fn test_single_cycle_token_order() {
     let cycle = &cycles[0];
 
     // Verify token order is preserved
-    let expected_tokens = vec!["{c1}", "{c2}", "{c3}", "{c4}"];
+    let expected_tokens = vec!["c1", "c2", "c3", "c4"];
     assert_eq!(cycle.tokens, expected_tokens, "Token order should be preserved");
 }
 

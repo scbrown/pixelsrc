@@ -10,7 +10,7 @@ Composition with three layers. Demonstrates stacking order.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "stacking_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF"}}
+{"type": "palette", "name": "stacking_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF"}}
 {"type": "sprite", "name": "red_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"r": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "green_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"g": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "blue_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"b": {"rect": [0, 0, 4, 4]}}}
@@ -30,7 +30,7 @@ Verifies layers render bottom-to-top (later layers on top).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "stacking_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF"}}
+{"type": "palette", "name": "stacking_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF"}}
 {"type": "sprite", "name": "red_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"r": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "green_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"g": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "blue_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"b": {"rect": [0, 0, 4, 4]}}}

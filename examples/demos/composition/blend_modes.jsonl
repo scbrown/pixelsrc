@@ -1,4 +1,4 @@
-{"type": "palette", "name": "blend_demo_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{b}": "#0000FFFF", "{w}": "#FFFFFFFF", "{g}": "#808080FF"}}
+{"type": "palette", "name": "blend_demo_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "b": "#0000FFFF", "w": "#FFFFFFFF", "g": "#808080FF"}}
 {"type": "sprite", "name": "red_base", "palette": "blend_demo_pal", "size": [4, 4], "regions": {"r": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "gray_overlay", "palette": "blend_demo_pal", "size": [4, 4], "regions": {"g": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "white_overlay", "palette": "blend_demo_pal", "size": [4, 4], "regions": {"w": {"rect": [0, 0, 4, 4]}}}

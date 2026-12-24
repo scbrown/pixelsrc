@@ -1657,8 +1657,8 @@ mod tests {
         // Verify cycle properties
         let cycle = &cycles[0];
         assert_eq!(cycle.tokens.len(), 4, "Cycle should have 4 tokens");
-        assert_eq!(cycle.tokens[0], "{c1}");
-        assert_eq!(cycle.tokens[3], "{c4}");
+        assert_eq!(cycle.tokens[0], "c1");
+        assert_eq!(cycle.tokens[3], "c4");
         assert_eq!(cycle.duration, Some(200), "Cycle duration should be 200ms");
 
         // Verify using helper
@@ -1691,13 +1691,13 @@ mod tests {
         // Verify water cycle (3 tokens, 300ms)
         let water_cycle = &cycles[0];
         assert_eq!(water_cycle.tokens.len(), 3, "Water cycle should have 3 tokens");
-        assert!(water_cycle.tokens.iter().all(|t| t.starts_with("{w")));
+        assert!(water_cycle.tokens.iter().all(|t| t.starts_with("w")));
         assert_eq!(water_cycle.duration, Some(300), "Water cycle duration should be 300ms");
 
         // Verify fire cycle (3 tokens, 200ms)
         let fire_cycle = &cycles[1];
         assert_eq!(fire_cycle.tokens.len(), 3, "Fire cycle should have 3 tokens");
-        assert!(fire_cycle.tokens.iter().all(|t| t.starts_with("{f")));
+        assert!(fire_cycle.tokens.iter().all(|t| t.starts_with("f")));
         assert_eq!(fire_cycle.duration, Some(200), "Fire cycle duration should be 200ms");
 
         // Verify total frames = LCM(3, 3) = 3
@@ -1771,11 +1771,11 @@ mod tests {
         assert_eq!(cycle.tokens.len(), 8, "Ping-pong cycle should have 8 tokens (5 + 3 reverse)");
 
         // Verify the ping-pong pattern
-        assert_eq!(cycle.tokens[0], "{p1}", "Start at p1");
-        assert_eq!(cycle.tokens[4], "{p5}", "Peak at p5 (middle)");
-        assert_eq!(cycle.tokens[5], "{p4}", "Reverse: p4");
-        assert_eq!(cycle.tokens[6], "{p3}", "Reverse: p3");
-        assert_eq!(cycle.tokens[7], "{p2}", "Reverse: p2 (ends before p1 to avoid double)");
+        assert_eq!(cycle.tokens[0], "p1", "Start at p1");
+        assert_eq!(cycle.tokens[4], "p5", "Peak at p5 (middle)");
+        assert_eq!(cycle.tokens[5], "p4", "Reverse: p4");
+        assert_eq!(cycle.tokens[6], "p3", "Reverse: p3");
+        assert_eq!(cycle.tokens[7], "p2", "Reverse: p2 (ends before p1 to avoid double)");
 
         // Verify frame count = token count
         let info = capture_palette_cycle_info(jsonl, "ping_pong_glow");

@@ -10,7 +10,7 @@ Constant-speed animation with no easing.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "box_colors", "colors": {"{_}": "#00000000", "{b}": "#00FF00"}}
+{"type": "palette", "name": "box_colors", "colors": {"_": "#00000000", "b": "#00FF00"}}
 {"type": "sprite", "name": "box_left", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_center", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_right", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -33,7 +33,7 @@ Default CSS easing with slow start and end.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "box_colors", "colors": {"{_}": "#00000000", "{b}": "#00FF00"}}
+{"type": "palette", "name": "box_colors", "colors": {"_": "#00000000", "b": "#00FF00"}}
 {"type": "sprite", "name": "box_left", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_center", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_right", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -56,7 +56,7 @@ Animation that starts slowly and accelerates.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "box_colors", "colors": {"{_}": "#00000000", "{b}": "#00FF00"}}
+{"type": "palette", "name": "box_colors", "colors": {"_": "#00000000", "b": "#00FF00"}}
 {"type": "sprite", "name": "box_left", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_center", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_right", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -79,7 +79,7 @@ Animation that starts fast and decelerates.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "box_colors", "colors": {"{_}": "#00000000", "{b}": "#00FF00"}}
+{"type": "palette", "name": "box_colors", "colors": {"_": "#00000000", "b": "#00FF00"}}
 {"type": "sprite", "name": "box_left", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_center", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_right", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -102,7 +102,7 @@ Animation with slow start and end, fast middle.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "box_colors", "colors": {"{_}": "#00000000", "{b}": "#00FF00"}}
+{"type": "palette", "name": "box_colors", "colors": {"_": "#00000000", "b": "#00FF00"}}
 {"type": "sprite", "name": "box_left", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_center", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_right", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -125,7 +125,7 @@ Comparison of all five named timing functions side by side.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "box_colors", "colors": {"{_}": "#00000000", "{b}": "#00FF00"}}
+{"type": "palette", "name": "box_colors", "colors": {"_": "#00000000", "b": "#00FF00"}}
 {"type": "sprite", "name": "box_left", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_center", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_right", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -148,7 +148,7 @@ Animation easing using named timing functions: linear, ease, ease-in, ease-out, 
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "box_colors", "colors": {"{_}": "#00000000", "{b}": "#00FF00"}}
+{"type": "palette", "name": "box_colors", "colors": {"_": "#00000000", "b": "#00FF00"}}
 {"type": "sprite", "name": "box_left", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_center", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "box_right", "palette": "box_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -171,7 +171,7 @@ Custom easing curves using cubic-bezier(x1, y1, x2, y2).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "ball_colors", "colors": {"{_}": "#00000000", "{b}": "#FFFF00"}}
+{"type": "palette", "name": "ball_colors", "colors": {"_": "#00000000", "b": "#FFFF00"}}
 {"type": "sprite", "name": "ball_top", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_middle", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "ball_bottom", "palette": "ball_colors", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -192,7 +192,7 @@ Discrete step-based timing using steps(n) and step-start/step-end.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "step_colors", "colors": {"{_}": "#00000000", "{s}": "#00FFFF"}}
+{"type": "palette", "name": "step_colors", "colors": {"_": "#00000000", "s": "#00FFFF"}}
 {"type": "sprite", "name": "step1", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step2", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step3", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}

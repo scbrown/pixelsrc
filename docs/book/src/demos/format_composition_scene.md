@@ -10,7 +10,7 @@ Scene with overlapping foreground and background layers.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "scene_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF", "{y}": "#FFFF00FF", "{c}": "#00FFFFFF", "{m}": "#FF00FFFF", "{w}": "#FFFFFFFF", "{k}": "#000000FF"}}
+{"type": "palette", "name": "scene_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF", "y": "#FFFF00FF", "c": "#00FFFFFF", "m": "#FF00FFFF", "w": "#FFFFFFFF", "k": "#000000FF"}}
 {"type": "sprite", "name": "tree", "palette": "scene_pal", "size": [4, 4], "regions": {"g": {"rect": [1, 0, 2, 2]}, "k": {"rect": [1, 2, 2, 2]}}}
 {"type": "sprite", "name": "sun", "palette": "scene_pal", "size": [4, 4], "regions": {"y": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "cloud", "palette": "scene_pal", "size": [4, 4], "regions": {"w": {"rect": [0, 1, 4, 2]}}}
@@ -33,7 +33,7 @@ Scene using tiled sprites in a grid pattern.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "scene_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF", "{y}": "#FFFF00FF", "{c}": "#00FFFFFF", "{m}": "#FF00FFFF", "{w}": "#FFFFFFFF", "{k}": "#000000FF"}}
+{"type": "palette", "name": "scene_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF", "y": "#FFFF00FF", "c": "#00FFFFFF", "m": "#FF00FFFF", "w": "#FFFFFFFF", "k": "#000000FF"}}
 {"type": "sprite", "name": "tree", "palette": "scene_pal", "size": [4, 4], "regions": {"g": {"rect": [1, 0, 2, 2]}, "k": {"rect": [1, 2, 2, 2]}}}
 {"type": "sprite", "name": "sun", "palette": "scene_pal", "size": [4, 4], "regions": {"y": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "cloud", "palette": "scene_pal", "size": [4, 4], "regions": {"w": {"rect": [0, 1, 4, 2]}}}
@@ -56,7 +56,7 @@ Scene demonstrating multiple distinct sprite types.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "scene_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF", "{y}": "#FFFF00FF", "{c}": "#00FFFFFF", "{m}": "#FF00FFFF", "{w}": "#FFFFFFFF", "{k}": "#000000FF"}}
+{"type": "palette", "name": "scene_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF", "y": "#FFFF00FF", "c": "#00FFFFFF", "m": "#FF00FFFF", "w": "#FFFFFFFF", "k": "#000000FF"}}
 {"type": "sprite", "name": "tree", "palette": "scene_pal", "size": [4, 4], "regions": {"g": {"rect": [1, 0, 2, 2]}, "k": {"rect": [1, 2, 2, 2]}}}
 {"type": "sprite", "name": "sun", "palette": "scene_pal", "size": [4, 4], "regions": {"y": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "cloud", "palette": "scene_pal", "size": [4, 4], "regions": {"w": {"rect": [0, 1, 4, 2]}}}

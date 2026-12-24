@@ -10,7 +10,7 @@ Layer with solid color background fill.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "bg_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF", "{w}": "#FFFFFFFF", "{k}": "#000000FF"}}
+{"type": "palette", "name": "bg_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF", "w": "#FFFFFFFF", "k": "#000000FF"}}
 {"type": "sprite", "name": "small_red", "palette": "bg_pal", "size": [2, 2], "regions": {"r": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "small_blue", "palette": "bg_pal", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
 {"type": "composition", "name": "solid_background", "size": [6, 6], "cell_size": [2, 2], "sprites": {".": null, "R": "small_red"}, "layers": [{"name": "background", "fill": "#000000FF"}, {"name": "content", "map": ["...", ".R.", "..."]}]}
@@ -30,7 +30,7 @@ Composition with layers stacked vertically. Top layer obscures bottom.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "stacking_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF"}}
+{"type": "palette", "name": "stacking_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF"}}
 {"type": "sprite", "name": "red_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"r": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "green_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"g": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "blue_square", "palette": "stacking_pal", "size": [4, 4], "regions": {"b": {"rect": [0, 0, 4, 4]}}}
@@ -50,7 +50,7 @@ Layers blended using various blend modes (multiply, screen, overlay).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "blend_demo_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{b}": "#0000FFFF", "{w}": "#FFFFFFFF", "{g}": "#808080FF"}}
+{"type": "palette", "name": "blend_demo_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "b": "#0000FFFF", "w": "#FFFFFFFF", "g": "#808080FF"}}
 {"type": "sprite", "name": "red_base", "palette": "blend_demo_pal", "size": [4, 4], "regions": {"r": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "gray_overlay", "palette": "blend_demo_pal", "size": [4, 4], "regions": {"g": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "white_overlay", "palette": "blend_demo_pal", "size": [4, 4], "regions": {"w": {"rect": [0, 0, 4, 4]}}}
@@ -72,7 +72,7 @@ Sprites placed at specific positions within the composition grid.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "pos_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF", "{w}": "#FFFFFFFF"}}
+{"type": "palette", "name": "pos_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF", "w": "#FFFFFFFF"}}
 {"type": "sprite", "name": "pixel_red", "palette": "pos_pal", "size": [2, 2], "regions": {"r": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "pixel_green", "palette": "pos_pal", "size": [2, 2], "regions": {"g": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "pixel_blue", "palette": "pos_pal", "size": [2, 2], "regions": {"b": {"rect": [0, 0, 2, 2]}}}
@@ -93,7 +93,7 @@ Multi-layer scene with sky, ground, and multiple sprite types.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "scene_pal", "colors": {"{_}": "#00000000", "{r}": "#FF0000FF", "{g}": "#00FF00FF", "{b}": "#0000FFFF", "{y}": "#FFFF00FF", "{c}": "#00FFFFFF", "{m}": "#FF00FFFF", "{w}": "#FFFFFFFF", "{k}": "#000000FF"}}
+{"type": "palette", "name": "scene_pal", "colors": {"_": "#00000000", "r": "#FF0000FF", "g": "#00FF00FF", "b": "#0000FFFF", "y": "#FFFF00FF", "c": "#00FFFFFF", "m": "#FF00FFFF", "w": "#FFFFFFFF", "k": "#000000FF"}}
 {"type": "sprite", "name": "tree", "palette": "scene_pal", "size": [4, 4], "regions": {"g": {"rect": [1, 0, 2, 2]}, "k": {"rect": [1, 2, 2, 2]}}}
 {"type": "sprite", "name": "sun", "palette": "scene_pal", "size": [4, 4], "regions": {"y": {"rect": [0, 0, 4, 4]}}}
 {"type": "sprite", "name": "cloud", "palette": "scene_pal", "size": [4, 4], "regions": {"w": {"rect": [0, 1, 4, 2]}}}
