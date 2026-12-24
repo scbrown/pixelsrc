@@ -55,7 +55,7 @@ rendered with two palettes.
 | Area | What you will notice | Where |
 |---|---|---|
 | Release 0.15 | Outlines can leave their corners open, and a misspelled region field is reported instead of being ignored. | [#154](https://github.com/scbrown/pixelsrc/pull/154), [#152](https://github.com/scbrown/pixelsrc/pull/152) |
-| Godot files | Building twice gives the same files. Recolored variants are packed into the atlas, and two regions can share one color. In review. | [#153](https://github.com/scbrown/pixelsrc/pull/153) |
+| Godot files | Building twice gives the same files. Recolored variants are packed into the atlas, and two regions can share one color. Merged, and part of the next release. | [#153](https://github.com/scbrown/pixelsrc/pull/153) |
 
 ## Next: January and February 2027
 
