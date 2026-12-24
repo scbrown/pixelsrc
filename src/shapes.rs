@@ -832,10 +832,11 @@ pub fn rasterize_polygon_centers(vertices: &[(i32, i32)]) -> HashSet<(i32, i32)>
             }
         }
         crossings.sort_unstable_by(|a, b| (a.0 * b.1).cmp(&(b.0 * a.1)));
-        for pair in crossings.chunks_exact(2) {
+        for pair in crossings.chunks(2) {
+            let &[left, right] = pair else { continue };
             // First center at or after the left crossing, last one up to the right.
-            let start = -(-pair[0].0).div_euclid(pair[0].1);
-            let end = pair[1].0.div_euclid(pair[1].1);
+            let start = -(-left.0).div_euclid(left.1);
+            let end = right.0.div_euclid(right.1);
             pixels.extend((start..=end).filter_map(|x| Some((i32::try_from(x).ok()?, y))));
         }
     }
