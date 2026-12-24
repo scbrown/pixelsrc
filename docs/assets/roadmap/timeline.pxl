@@ -1,0 +1,82 @@
+// The roadmap scene: six months, 40 pixels each, from a winter night to a spring dawn.
+// It uses the palettes and sprites in objects.pxl, so load both files:
+//   pxl render objects.pxl timeline.pxl -c scene -o scene.png
+//   pxl render objects.pxl timeline.pxl -c scene --palette paint=plan -o plan.png
+// scripts/render-roadmap.py puts both renders into timeline.svg and timeline-phone.svg.
+
+// --- Backdrop ---------------------------------------------------------------
+
+{ type: "sprite", name: "sky", size: [240, 40], palette: "paint", regions: {
+  sky_top: { rect: [0, 0, 240, 12] },
+  sky_high: { rect: [0, 12, 240, 7] },
+  sky_mid: { rect: [0, 19, 240, 5] },
+  sky_low: { rect: [0, 24, 240, 4] },
+  sky_rim: { rect: [0, 28, 240, 12] },
+} }
+{ type: "sprite", name: "grid", size: [240, 40], palette: "paint", regions: {
+  grid: { rect: [4, 4, 1, 1], repeat: [30, 5], spacing: [7, 7] },
+} }
+{ type: "sprite", name: "lights", size: [240, 40], palette: "paint", regions: {
+  star: { points: [[5, 4], [27, 9], [34, 3], [49, 6], [61, 11], [70, 4], [83, 8], [96, 3], [108, 9], [121, 5], [139, 10], [151, 3], [166, 7], [181, 4]] },
+  moon: { base: { circle: [17, 8, 5] }, subtract: [{ circle: [20, 6, 4] }] },
+  sun: { circle: [219, 19, 12] },
+  sun_core: { circle: [219, 19, 9] },
+} }
+{ type: "sprite", name: "hills", size: [240, 40], palette: "paint", regions: {
+  far: { polygon: [[0, 27], [14, 22], [30, 27], [48, 20], [66, 27], [84, 23], [101, 27], [122, 19], [143, 27], [160, 23], [178, 28], [198, 24], [214, 28], [239, 23], [239, 39], [0, 39]] },
+  near: { polygon: [[0, 30], [22, 26], [45, 31], [74, 26], [97, 31], [118, 27], [150, 31], [176, 27], [203, 31], [226, 28], [239, 30], [239, 39], [0, 39]] },
+} }
+
+// April is a gap with a bridge; both banks carry the same three colored edges.
+{ type: "sprite", name: "ground", size: [240, 40], palette: "paint", regions: {
+  soil: { union: [{ rect: [0, 32, 177, 8] }, { rect: [193, 32, 47, 8] }] },
+  soil_deep: { points: [[8, 38], [23, 37], [37, 39], [52, 37], [69, 38], [88, 37], [104, 39], [117, 37], [133, 38], [149, 37], [161, 39], [199, 38], [213, 37], [228, 39]] },
+  water: { rect: [177, 34, 16, 6] },
+  snow: { union: [{ rect: [0, 32, 80, 3] }, { points: [[81, 33], [83, 33], [86, 33]] }] },
+  snow_lit: { rect: [0, 32, 80, 1] },
+  grass: { union: [{ rect: [80, 32, 97, 3] }, { rect: [193, 32, 47, 3] }], except: ["snow"] },
+  grass_lit: { union: [{ rect: [80, 32, 97, 1] }, { rect: [193, 32, 47, 1] }] },
+  water_lit: { union: [{ rect: [180, 36, 4, 1] }, { rect: [186, 38, 4, 1] }] },
+  pink: { union: [{ rect: [175, 33, 2, 2] }, { rect: [193, 33, 2, 2] }] },
+  orange: { union: [{ rect: [175, 35, 2, 2] }, { rect: [193, 35, 2, 2] }] },
+  cyan: { union: [{ rect: [175, 37, 2, 3] }, { rect: [193, 37, 2, 3] }] },
+} }
+
+{ type: "composition", name: "scene", size: [240, 40], layers: [
+  { sprite: "sky", x: 0, y: 0 }, { sprite: "grid", x: 0, y: 0 },
+  { sprite: "lights", x: 0, y: 0 }, { sprite: "hills", x: 0, y: 0 }, { sprite: "ground", x: 0, y: 0 },
+  { sprite: "pine", x: 1, y: 13 }, { sprite: "crate", x: 17, y: 17 },
+  { sprite: "easel", x: 42, y: 11 }, { sprite: "atlas", x: 64, y: 19 },
+  { sprite: "robot", x: 83, y: 16 }, { sprite: "signpost", x: 98, y: 9 },
+  { sprite: "map", x: 125, y: 9 },
+  { sprite: "blossom", x: 160, y: 13 }, { sprite: "bridge", x: 173, y: 24 },
+  { sprite: "sword", x: 203, y: 9 }, { sprite: "tag", x: 205, y: 4 },
+  { sprite: "helmet", x: 224, y: 13 }, { sprite: "tag", x: 224, y: 6 },
+] }
+
+// --- The painter ------------------------------------------------------------
+
+{ type: "palette", name: "painter", colors: {
+  _: "transparent", ink: "#15121F", hair: "#8B4513", skin: "#FFD5B4", eye: "#4169E1",
+  shirt: "#BD93F9", trousers: "#44508A", handle: "#F1FA8C", brush: "#FF79C6",
+} }
+{ type: "sprite", name: "painter_top", size: [16, 16], palette: "painter", regions: {
+  ink: { union: [{ rect: [2, 0, 9, 8] }, { rect: [3, 7, 7, 6] }, { rect: [9, 7, 4, 4] }] },
+  hair: { union: [{ rect: [3, 1, 7, 3] }, { rect: [3, 4, 2, 2] }] },
+  skin: { union: [{ rect: [5, 4, 5, 3] }, { rect: [11, 8, 1, 2] }] },
+  eye: { points: [[7, 5], [9, 5]] },
+  shirt: { union: [{ rect: [4, 8, 5, 4] }, { rect: [9, 8, 2, 2] }] },
+  handle: { line: [[12, 9], [12, 5]] },
+  brush: { rect: [11, 2, 3, 3] },
+} }
+{ type: "sprite", name: "legs_apart", size: [16, 16], palette: "painter", regions: {
+  ink: { union: [{ rect: [2, 12, 4, 4] }, { rect: [7, 12, 4, 4] }] },
+  trousers: { union: [{ rect: [4, 11, 5, 2] }, { rect: [3, 13, 2, 2] }, { rect: [8, 13, 2, 2] }] },
+} }
+{ type: "sprite", name: "legs_together", size: [16, 16], palette: "painter", regions: {
+  ink: { rect: [3, 12, 6, 4] },
+  trousers: { rect: [4, 11, 4, 4] },
+} }
+{ type: "composition", name: "step_apart", size: [16, 17], layers: [{ sprite: "legs_apart", x: 0, y: 1 }, { sprite: "painter_top", x: 0, y: 1 }] }
+{ type: "composition", name: "step_together", size: [16, 17], layers: [{ sprite: "legs_together", x: 0, y: 1 }, { sprite: "painter_top", x: 0, y: 0 }] }
+{ type: "animation", name: "walk", frames: ["step_apart", "step_together"], duration: 180, loop: true }

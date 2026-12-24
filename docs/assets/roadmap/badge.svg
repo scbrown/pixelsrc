@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="128" height="128">
+  <circle id="ring" cx="16" cy="16" r="15" fill="#BD93F9"/>
+  <circle id="face" cx="16" cy="16" r="12" fill="#282A36"/>
+  <path id="bolt" d="M18 5 L9 18 H15 L13 27 L23 13 H17 Z" fill="#F1FA8C"/>
+</svg>

@@ -1,0 +1,141 @@
+// The things that stand in the roadmap scene, and the two palettes that color it.
+// "paint" is the finished picture and "plan" is the blueprint: every shape exists
+// once, and only the palette changes. timeline.pxl puts them into the landscape.
+
+{ type: "palette", name: "paint", colors: {
+  _: "transparent", grid: "#00000000",
+  sky_top: "#191A2E", sky_high: "#24234A", sky_mid: "#3B2F66", sky_low: "#6B4488", sky_rim: "#A85C9C",
+  star: "#F8F8F2", moon: "#F6EDFF", sun: "#FFB86C", sun_core: "#FFE08A",
+  far: "#33305E", near: "#25274A",
+  snow: "#D9E4F5", snow_lit: "#FFFFFF", grass: "#3A9D5D", grass_lit: "#50FA7B",
+  soil: "#4A3550", soil_deep: "#35263E", water: "#2F7FB5", water_lit: "#8BE9FD",
+  ink: "#15121F", wood: "#A8683F", wood_lit: "#D9935A", trunk: "#6B4431",
+  leaf: "#2F7D5B", bloom: "#FF79C6", bloom_lit: "#FFC4E6",
+  paper: "#F8F1DC", mark: "#282A36", stone: "#6272A4", stone_lit: "#8D9BC9", steel: "#E6ECFA",
+  cyan: "#8BE9FD", pink: "#FF79C6", green: "#50FA7B", orange: "#FFB86C", purple: "#BD93F9", gold: "#F1D04B",
+} }
+{ type: "palette", name: "plan", colors: {
+  _: "transparent", grid: "#2C3A68",
+  sky_top: "#1B2446", sky_high: "#1B2446", sky_mid: "#1B2446", sky_low: "#1B2446", sky_rim: "#1B2446",
+  star: "#4B66A6", moon: "#4B66A6", sun: "#2E4078", sun_core: "#3A5190",
+  far: "#202C56", near: "#253464",
+  snow: "#1B2446", snow_lit: "#8BE9FD", grass: "#1B2446", grass_lit: "#8BE9FD",
+  soil: "#1B2446", soil_deep: "#2C3A68", water: "#1B2446", water_lit: "#4B66A6",
+  ink: "#8BE9FD", wood: "#22305C", wood_lit: "#22305C", trunk: "#4B66A6",
+  leaf: "#22305C", bloom: "#22305C", bloom_lit: "#4B66A6",
+  paper: "#22305C", mark: "#8BE9FD", stone: "#22305C", stone_lit: "#4B66A6", steel: "#22305C",
+  cyan: "#2E4078", pink: "#2E4078", green: "#2E4078", orange: "#2E4078", purple: "#2E4078", gold: "#2E4078",
+} }
+
+// --- December: the 0.15 release ---------------------------------------------
+
+{ type: "sprite", name: "pine", size: [15, 19], palette: "paint", regions: {
+  ink: { union: [{ polygon: [[7, 0], [11, 6], [3, 6]] }, { polygon: [[7, 4], [13, 11], [1, 11]] }, { polygon: [[7, 8], [14, 16], [0, 16]] }, { rect: [5, 16, 5, 3] }] },
+  leaf: { union: [{ polygon: [[7, 2], [9, 5], [5, 5]] }, { polygon: [[7, 6], [11, 10], [3, 10]] }, { polygon: [[7, 11], [12, 15], [2, 15]] }] },
+  snow_lit: { union: [{ line: [[6, 3], [5, 5]] }, { line: [[5, 7], [3, 10]] }, { line: [[4, 12], [2, 15]] }, { points: [[7, 1]] }] },
+  trunk: { rect: [6, 17, 3, 2] },
+} }
+{ type: "sprite", name: "crate", size: [21, 15], palette: "paint", regions: {
+  ink: { rect: [0, 0, 21, 15] },
+  wood: { rect: [1, 1, 19, 13] },
+  wood_lit: { union: [{ rect: [1, 1, 19, 2] }, { rect: [1, 12, 19, 2] }] },
+  paper: { rect: [3, 4, 15, 7] },
+  mark: { union: [
+    { stroke: [5, 5, 3, 5] }, { points: [[9, 9]] }, { rect: [11, 5, 1, 5] },
+    { points: [[13, 5], [14, 5], [15, 5], [13, 6], [13, 7], [14, 7], [15, 7], [15, 8], [13, 9], [14, 9], [15, 9]] },
+  ] },
+} }
+
+// --- January: the share picture and tidy atlases ----------------------------
+
+{ type: "sprite", name: "easel", size: [18, 21], palette: "paint", regions: {
+  trunk: { union: [{ line: [[8, 0], [8, 3]] }, { line: [[3, 14], [1, 20]] }, { line: [[14, 14], [16, 20]] }] },
+  ink: { rect: [0, 2, 18, 13] },
+  purple: { rect: [1, 3, 16, 11] },
+  mark: { rect: [2, 4, 14, 9] },
+  gold: { circle: [9, 8, 3] },
+  paper: { points: [[8, 7], [9, 6]] },
+  cyan: { points: [[4, 6], [13, 10]] },
+  pink: { points: [[13, 5], [4, 11]] },
+} }
+{ type: "sprite", name: "atlas", size: [13, 13], palette: "paint", regions: {
+  ink: { rect: [0, 0, 13, 13] },
+  pink: { union: [{ rect: [1, 1, 3, 3] }, { rect: [9, 5, 3, 3] }] },
+  cyan: { union: [{ rect: [5, 1, 3, 3] }, { rect: [1, 9, 3, 3] }] },
+  green: { union: [{ rect: [9, 1, 3, 3] }, { rect: [5, 5, 3, 3] }] },
+  orange: { union: [{ rect: [1, 5, 3, 3] }, { rect: [9, 9, 3, 3] }] },
+  purple: { rect: [5, 9, 3, 3] },
+} }
+
+// --- February: a guide that knows who is asking -----------------------------
+
+{ type: "sprite", name: "robot", size: [13, 16], palette: "paint", regions: {
+  ink: { union: [{ rect: [1, 2, 11, 8] }, { rect: [2, 9, 9, 6] }, { rect: [6, 0, 1, 3] }, { rect: [3, 14, 2, 2] }, { rect: [8, 14, 2, 2] }] },
+  steel: { union: [{ rect: [2, 3, 9, 6] }, { rect: [3, 10, 7, 4] }] },
+  mark: { rect: [3, 4, 7, 4] },
+  cyan: { points: [[4, 5], [4, 6], [8, 5], [8, 6]] },
+  pink: { rect: [6, 0, 1, 1] },
+  paper: { rect: [4, 11, 5, 2] },
+} }
+{ type: "sprite", name: "signpost", size: [21, 23], palette: "paint", regions: {
+  trunk: { rect: [9, 0, 3, 23] },
+  ink: { union: [
+    { polygon: [[3, 1], [17, 1], [20, 3], [17, 5], [3, 5]] }, { polygon: [[17, 6], [3, 6], [0, 8], [3, 10], [17, 10]] },
+    { polygon: [[3, 11], [17, 11], [20, 13], [17, 15], [3, 15]] }, { polygon: [[17, 16], [3, 16], [0, 18], [3, 20], [17, 20]] },
+  ] },
+  cyan: { union: [{ rect: [4, 2, 13, 3] }, { rect: [17, 3, 2, 1] }] },
+  pink: { union: [{ rect: [4, 7, 13, 3] }, { rect: [2, 8, 2, 1] }] },
+  green: { union: [{ rect: [4, 12, 13, 3] }, { rect: [17, 13, 2, 1] }] },
+  orange: { union: [{ rect: [4, 17, 13, 3] }, { rect: [2, 18, 2, 1] }] },
+} }
+
+// --- March: tile maps for Tiled ---------------------------------------------
+
+{ type: "sprite", name: "map", size: [31, 23], palette: "paint", regions: {
+  trunk: { union: [{ rect: [4, 18, 2, 5] }, { rect: [25, 18, 2, 5] }] },
+  ink: { rect: [0, 1, 31, 18] },
+  paper: { rect: [1, 2, 29, 16] },
+  green: { rect: [3, 4, 4, 4], repeat: [5, 3], spacing: [1, 0] },
+  water: { union: [{ rect: [3, 4, 4, 4] }, { rect: [8, 4, 4, 4] }, { rect: [3, 8, 4, 4] }] },
+  wood_lit: { union: [{ rect: [13, 12, 4, 4] }, { rect: [13, 8, 4, 4] }, { rect: [18, 8, 4, 4] }, { rect: [23, 8, 4, 4] }] },
+  leaf: { union: [{ rect: [24, 13, 2, 2] }, { rect: [19, 5, 2, 2] }, { rect: [4, 13, 2, 2] }] },
+  pink: { union: [{ rect: [23, 0, 4, 4] }, { points: [[24, 4], [25, 4], [24, 5]] }] },
+} }
+
+// --- April: tiles with edges that match -------------------------------------
+
+{ type: "sprite", name: "blossom", size: [13, 19], palette: "paint", regions: {
+  trunk: { rect: [5, 10, 3, 9] },
+  ink: { union: [{ circle: [6, 6, 6] }] },
+  bloom: { circle: [6, 6, 5] },
+  bloom_lit: { points: [[4, 3], [5, 3], [3, 5], [8, 4], [6, 7], [9, 8], [4, 9]] },
+} }
+{ type: "sprite", name: "bridge", size: [24, 11], palette: "paint", regions: {
+  ink: { union: [{ rect: [0, 7, 24, 3] }, { rect: [1, 1, 3, 7] }, { rect: [20, 1, 3, 7] }, { line: [[3, 3], [11, 5], [12, 5], [20, 3]] }] },
+  wood: { union: [{ rect: [1, 8, 22, 1] }, { rect: [2, 2, 1, 6] }, { rect: [21, 2, 1, 6] }] },
+  wood_lit: { rect: [1, 8, 2, 1], repeat: [6, 1], spacing: [2, 0] },
+} }
+
+// --- May: import that names what it sees ------------------------------------
+
+{ type: "sprite", name: "sword", size: [17, 23], palette: "paint", regions: {
+  ink: { union: [{ rect: [6, 4, 5, 14] }, { rect: [3, 6, 11, 4] }, { rect: [6, 2, 5, 3] }, { polygon: [[3, 15], [13, 15], [16, 18], [16, 22], [0, 22], [0, 18]] }] },
+  steel: { rect: [7, 9, 3, 8] },
+  gold: { union: [{ rect: [4, 7, 9, 2] }, { rect: [7, 3, 3, 1] }] },
+  wood: { rect: [7, 4, 3, 3] },
+  stone: { polygon: [[4, 16], [12, 16], [15, 18], [15, 21], [1, 21], [1, 18]] },
+  stone_lit: { union: [{ rect: [4, 16, 3, 1] }, { rect: [2, 18, 3, 1] }] },
+} }
+{ type: "sprite", name: "helmet", size: [13, 19], palette: "paint", regions: {
+  trunk: { rect: [5, 11, 3, 8] },
+  ink: { union: [{ circle: [6, 6, 5] }, { rect: [1, 6, 11, 6] }] },
+  steel: { union: [{ circle: [6, 6, 4] }, { rect: [2, 6, 9, 5] }] },
+  mark: { union: [{ rect: [4, 7, 7, 1] }, { rect: [7, 7, 1, 4] }] },
+  pink: { union: [{ rect: [5, 0, 3, 2] }, { rect: [3, 1, 3, 1] }] },
+} }
+// A name tag: the point of the May item is the name, not the color.
+{ type: "sprite", name: "tag", size: [13, 6], palette: "paint", regions: {
+  ink: { union: [{ rect: [0, 0, 13, 5] }, { points: [[6, 5]] }] },
+  paper: { rect: [1, 1, 11, 3] },
+  mark: { union: [{ rect: [2, 2, 4, 1] }, { rect: [7, 2, 3, 1] }] },
+} }

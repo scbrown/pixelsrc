@@ -332,7 +332,8 @@ Coverage reports are automatically generated in CI and uploaded to Codecov.
 5. Ensure `cargo test` passes
 6. Run `cargo clippy` and fix warnings
 7. If you changed any demo tests in `tests/demos/`, regenerate demo docs (see [Demo Documentation](#demo-documentation) below)
-8. Submit PR
+8. If the change finishes something listed in [ROADMAP.md](ROADMAP.md), update the roadmap in the same PR (`just roadmap-assets` redraws its timeline)
+9. Submit PR
 
 ### Demo Documentation
 
