@@ -13,10 +13,13 @@ render and inspect the image. The example is a complete standalone file.
 
 Use `rect`, `stroke`, `points`, `line`, `circle`, `ellipse`, `polygon` or `path`.
 Paths support `M/m L/l H/h V/v C/c S/s Q/q T/t A/a Z/z`, compact numbers and repeats.
+`coverage: 'center'` fills a polygon without the one-pixel tip at a single top point.
 Closed subpaths use `fill-rule:"nonzero"` (or `"evenodd"`); open paths use `thickness`.
 Curves flatten at 0.25 pixel tolerance. Invalid paths report their parser cause.
 A region key is its color token, or set `token: 'eye'` to give the region any name.
 Compound regions use `union`, or `base` with `subtract`/`intersect`.
+`from: 'body'` copies a region written earlier or later; to outline several shapes,
+use `both: {union: [{from: 'head'}, {from: 'body'}]}` as the source, written before them.
 `fill: 'inside(outline)'` fills a named boundary. `auto-outline` surrounds a
 source region (`connectivity: 4` leaves its corners open); `auto-shadow` offsets it. `round` rounds corners and `thickness`
 widens strokes/lines. `repeat: [2,2]` plus `spacing: [1,1]` tiles shapes.
@@ -46,5 +49,5 @@ Use `--composition scene` for a scene, or `--animation bounce --gif` for GIF.
 `pxl build` reads source/output settings from `pxl.toml`; `--watch` rebuilds.
 `pxl prime` gives the full guide, including a project configuration example.
 
-Use semantic tokens (`skin`, `outline`), define references before consumers,
+Use semantic tokens (`skin`, `outline`), define palettes and sprites before their users,
 keep generators' parameters outside the format, and inspect every rendered PNG.

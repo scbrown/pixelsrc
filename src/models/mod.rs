@@ -24,7 +24,7 @@ pub use palette::{
     ColorRamp, ColorShift, Palette, PaletteCycle, PaletteRef, Relationship, RelationshipType, Role,
 };
 pub use particle::{Particle, ParticleEmitter, VelocityRange};
-pub use region::{FillRule, JitterSpec, RegionDef, RegionFrom, RegionSeed};
+pub use region::{Coverage, FillRule, JitterSpec, RegionDef, RegionFrom, RegionSeed};
 pub use sprite::{
     apply_group_translate, CollisionBox, FrameMetadata, FrameTag, GroupTranslate, NineSlice,
     Sprite, SpriteMetadata,

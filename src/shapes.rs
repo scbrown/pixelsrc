@@ -699,7 +699,9 @@ fn find_interior_seed(
 /// Rasterize a filled polygon using scanline fill algorithm.
 ///
 /// Returns all pixels within a polygon defined by a list of vertices.
-/// Uses an even-odd fill rule.
+/// Uses an even-odd fill rule. A vertex is the pixel `(x, y)` and is always
+/// part of the result, so a single point at the top is a row of one pixel.
+/// [`rasterize_polygon_centers`] fills without that tip.
 ///
 /// # Examples
 ///
@@ -780,6 +782,64 @@ pub fn rasterize_polygon(vertices: &[(i32, i32)]) -> HashSet<(i32, i32)> {
         }
     }
 
+    pixels
+}
+
+/// Rasterize a filled polygon by sampling the centers of the pixels.
+///
+/// A vertex `(x, y)` is a point of the pixel grid, the top left corner of the
+/// pixel `(x, y)`. A pixel is part of the result when its center
+/// `(x + 1/2, y + 1/2)` is inside the polygon (even-odd) or on its edge. The
+/// comparison is exact, so the winding does not matter and a symmetric polygon
+/// gives a symmetric result.
+///
+/// # Examples
+///
+/// ```
+/// use pixelsrc::shapes::{rasterize_polygon_centers, rasterize_rect};
+///
+/// // A square covers as many pixels as the rectangle of the same size.
+/// let square = rasterize_polygon_centers(&[(0, 0), (4, 0), (4, 4), (0, 4)]);
+/// assert_eq!(square, rasterize_rect(0, 0, 4, 4));
+///
+/// // The first row of a roof is two pixels wide, on both sides of the point.
+/// let roof = rasterize_polygon_centers(&[(8, 0), (16, 4), (0, 4)]);
+/// assert!(roof.contains(&(7, 0)) && roof.contains(&(8, 0)));
+/// assert_eq!(roof.iter().filter(|(_, y)| *y == 0).count(), 2);
+/// ```
+pub fn rasterize_polygon_centers(vertices: &[(i32, i32)]) -> HashSet<(i32, i32)> {
+    let mut pixels = HashSet::new();
+    if vertices.len() < 3 {
+        return pixels;
+    }
+    let min_y = vertices.iter().map(|(_, y)| *y).min().expect("vertices has >= 3 elements");
+    let max_y = vertices.iter().map(|(_, y)| *y).max().expect("vertices has >= 3 elements");
+
+    for y in min_y..max_y {
+        // Where the edges cross this row of centers, half a pixel to the left,
+        // as exact fractions (numerator, positive denominator).
+        let mut crossings: Vec<(i128, i128)> = Vec::new();
+        for (i, &from) in vertices.iter().enumerate() {
+            let to = vertices[(i + 1) % vertices.len()];
+            // The same edge gives the same fraction in both directions.
+            let ((x1, y1), (x2, y2)) = if from.1 <= to.1 { (from, to) } else { (to, from) };
+            // A center is never level with a vertex, so no crossing counts twice.
+            if y1 <= y && y < y2 {
+                let (x1, y1) = (i128::from(x1), i128::from(y1));
+                let (width, height) = (i128::from(x2) - x1, i128::from(y2) - y1);
+                let down = 2 * (i128::from(y) - y1) + 1;
+                crossings.push(((2 * x1 - 1) * height + down * width, 2 * height));
+            }
+        }
+        crossings.sort_unstable_by(|a, b| (a.0 * b.1).cmp(&(b.0 * a.1)));
+        for pair in crossings.chunks(2) {
+            let &[left, right] = pair else { continue };
+            // First center at or after the left crossing, last one up to the right.
+            let start = -(-left.0).div_euclid(left.1);
+            let end = right.0.div_euclid(right.1);
+            pixels.extend((start..=end).filter_map(|x| Some((i32::try_from(x).ok()?, y))));
+        }
+    }
     pixels
 }
 

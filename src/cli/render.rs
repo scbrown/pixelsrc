@@ -527,7 +527,15 @@ pub fn run_render(
             // A region transform that cannot be applied exactly (e.g. a 45deg
             // rotation) is a render error, never a silent resample.
             if let Some(regions) = &sprite.regions {
-                let errors = crate::structured::region_transform_errors(regions);
+                let mut errors = crate::structured::transform_string_errors(regions);
+                // `from` may name a region that the sprite inherits.
+                let merged = sprite
+                    .extends
+                    .as_ref()
+                    .and_then(|_| sprite_registry.resolve(&sprite.name, registry, false).ok())
+                    .and_then(|resolved| resolved.regions);
+                errors.extend(crate::structured::from_errors(merged.as_ref().unwrap_or(regions)));
+                errors.sort();
                 if !errors.is_empty() {
                     for (token, message) in errors {
                         eprintln!(

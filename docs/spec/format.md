@@ -242,9 +242,19 @@ missing token is reported like a missing region name, by the name of the token.
 | `z` | number | Render order (higher = on top) |
 | `round` | number | Corner radius for rect/stroke |
 | `thickness` | number | Line/stroke thickness |
+| `coverage` | `"corners"` or `"center"` | Pixels a `polygon` covers (default `"corners"`) |
 | `within` | `"token"` | Validation: must be inside token's bounding box |
 | `adjacent-to` | `"token"` | Validation: must touch or overlap token (diagonals count) |
 | `except` | `["token", ...]` | Subtract these tokens' pixels |
+
+With `coverage: "corners"` the corner `[x, y]` of a polygon is the pixel `[x, y]`
+and is always painted, so a single point at the top is a row of one pixel. With
+`coverage: "center"` it is the top left corner of that pixel, as in SVG, and a
+pixel is painted when its center is inside the polygon or on its edge (even-odd):
+
+```json5
+roof: { polygon: [[8, 0], [16, 4], [0, 4]], coverage: "center" }  // rows of 2, 6, 10 and 14 pixels
+```
 
 A field that no region supports, or that has no effect on the region it is set
 on (such as `round` on a `circle`, or a second shape), is ignored with a warning.
@@ -278,9 +288,9 @@ visor: {
 
 #### Derived Regions
 
-A string `from` copies the pixel set of an **earlier** region. Unknown names,
-forward references and self references are errors. The source remains unchanged;
-the derived region uses its own palette token and `z` order.
+A string `from` copies the pixel set of another region, written earlier or
+later. Unknown names are errors. The source remains unchanged; the derived region
+uses its own palette token and `z` order.
 
 ```json5
 body: { rect: [3, 2, 4, 5], z: 1 },
@@ -314,6 +324,24 @@ within the canvas.
 `auto-shadow: "body", offset: [dx, dy]` is shorthand for deriving `body` with
 `translate(dx, dy)` (default offset `[1, 1]`); its existing appearance is preserved.
 The numeric `from` used with `inset` continues to mean an inclusive boundary depth.
+
+#### Resolution and Painting Order
+
+A region is resolved after every region it names in `from`, `fill`, `except`,
+`inset`, `auto-outline` or `auto-shadow`, wherever that region is written.
+Regions that do not depend on each other are resolved in the written order.
+Painting follows `z`, then the written order; a reference does not change it.
+
+```json5
+outline: { "auto-outline": "both" },
+both: { union: [{ from: "head" }, { from: "body" }] },
+head: { circle: [7, 5, 3] },
+body: { rect: [4, 8, 7, 5] }
+```
+
+Regions that refer to each other in a circle are reported with the names in it
+(`a -> b -> a`): an error when the circle consists of `from` only, otherwise a
+warning, in which case one reference of the circle is ignored.
 
 #### Transform Modifiers
 
