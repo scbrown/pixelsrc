@@ -1739,7 +1739,7 @@ mod tests {
 
     #[test]
     fn test_jitter_spec() {
-        let jitter = JitterSpec { x: Some([-2, 2]), y: Some([-1, 1]) };
+        let jitter = JitterSpec { x: Some([-2, 2]), y: Some([-1, 1]), ..Default::default() };
         let json = serde_json::to_string(&jitter).unwrap();
         let parsed: JitterSpec = serde_json::from_str(&json).unwrap();
         assert_eq!(jitter, parsed);
@@ -1749,7 +1749,7 @@ mod tests {
     fn test_region_def_with_jitter() {
         let region = RegionDef {
             points: Some(vec![[0, 15], [4, 15], [8, 15]]),
-            jitter: Some(JitterSpec { x: None, y: Some([-2, 0]) }),
+            jitter: Some(JitterSpec { y: Some([-2, 0]), ..Default::default() }),
             seed: Some(RegionSeed::Random(42)),
             ..Default::default()
         };

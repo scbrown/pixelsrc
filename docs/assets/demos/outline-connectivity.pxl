@@ -1,0 +1,15 @@
+// Left: the default auto-outline. Right: the same shapes with connectivity: 4.
+// pxl render docs/assets/demos/outline-connectivity.pxl --scale 16 -o docs/assets/demos/outline-connectivity.png
+{
+  type: "sprite",
+  name: "outline_connectivity",
+  size: [27, 20],
+  palette: { _: "#F4EFE6", fur: "#C8843C", ring: "#2B1B12", fur4: "#C8843C", ring4: "#2B1B12" },
+  regions: {
+    _: { rect: [0, 0, 27, 20] },
+    fur: { union: [{ rect: [5, 2, 3, 3] }, { circle: [6, 13, 4] }] },
+    ring: { "auto-outline": "fur" },
+    fur4: { union: [{ rect: [19, 2, 3, 3] }, { circle: [20, 13, 4] }] },
+    ring4: { "auto-outline": "fur4", connectivity: 4 },
+  },
+}

@@ -96,6 +96,8 @@ pub enum IssueType {
     OutOfCanvas,
     /// A region field that parses but has no effect on the rendered pixels
     IgnoredModifier,
+    /// A region field that no region supports, such as a misspelled name
+    UnknownField,
     /// A region `transform` string that cannot be applied exactly (e.g. a
     /// rotation that is not a multiple of 90deg)
     InvalidTransform,
@@ -131,6 +133,7 @@ impl std::fmt::Display for IssueType {
             IssueType::EmptyRegion => write!(f, "empty_region"),
             IssueType::OutOfCanvas => write!(f, "out_of_canvas"),
             IssueType::IgnoredModifier => write!(f, "ignored_modifier"),
+            IssueType::UnknownField => write!(f, "unknown_field"),
             IssueType::InvalidTransform => write!(f, "invalid_transform"),
             IssueType::UnusedToken => write!(f, "unused_token"),
         }
@@ -843,6 +846,71 @@ impl Validator {
         }
     }
 
+    /// Check the `within` and `adjacent-to` constraints of the named regions.
+    ///
+    /// `within` compares with the bounding box of its target, so a pupil may sit
+    /// in the hole its eye leaves for it. `adjacent-to` accepts an overlap or
+    /// any of the 8 neighbors.
+    fn validate_region_constraints(
+        &mut self,
+        line_number: usize,
+        sprite: &crate::models::Sprite,
+        regions: &indexmap::IndexMap<String, crate::models::RegionDef>,
+        rasterized: &HashMap<String, HashSet<(i32, i32)>>,
+    ) {
+        let context = format!("sprite \"{}\"", sprite.name);
+        for (token, region) in regions {
+            let pixels = &rasterized[token];
+            for (field, target, missing) in [
+                ("within", &region.within, IssueType::InvalidWithinReference),
+                ("adjacent-to", &region.adjacent_to, IssueType::InvalidAdjacentReference),
+            ] {
+                let Some(target) = target else { continue };
+                let Some(target_pixels) = rasterized.get(target) else {
+                    // The base sprite may define the target.
+                    if sprite.extends.is_none() {
+                        self.issues.push(
+                            ValidationIssue::warning(
+                                line_number,
+                                missing,
+                                format!("Region {token} is {field} unknown region {target}"),
+                            )
+                            .with_context(context.clone()),
+                        );
+                    }
+                    continue;
+                };
+                // Zero-pixel regions have a warning of their own.
+                if pixels.is_empty() || target_pixels.is_empty() {
+                    continue;
+                }
+                let holds = if field == "within" {
+                    let inside = |axis: fn(&(i32, i32)) -> i32| {
+                        let low = target_pixels.iter().map(axis).min();
+                        let high = target_pixels.iter().map(axis).max();
+                        pixels.iter().map(axis).all(|v| Some(v) >= low && Some(v) <= high)
+                    };
+                    inside(|p| p.0) && inside(|p| p.1)
+                } else {
+                    pixels.iter().any(|&(x, y)| {
+                        (-1..=1)
+                            .any(|dx| (-1..=1).any(|dy| target_pixels.contains(&(x + dx, y + dy))))
+                    })
+                };
+                if !holds {
+                    self.issues.push(
+                        ValidationIssue::warning(
+                            line_number,
+                            IssueType::RangeValidation,
+                            format!("Region {token} is not {field} {target}"),
+                        )
+                        .with_context(context.clone()),
+                    );
+                }
+            }
+        }
+    }
+
     /// Validate a sprite definition
     fn validate_sprite(&mut self, line_number: usize, sprite: &crate::models::Sprite) {
         let name = &sprite.name;
@@ -1086,6 +1154,62 @@ impl Validator {
             }
         }
 
+        // This does not need a size, which `extends` may inherit.
+        if let Some(regions) = &sprite.regions {
+            // Fields the renderer parses but does not apply, including those on
+            // nested union/base/subtract/intersect regions.
+            let mut region_names: Vec<&String> = regions.keys().collect();
+            region_names.sort();
+            for token in region_names {
+                let mut stack = vec![&regions[token]];
+                let mut ignored: Vec<String> = Vec::new();
+                let mut unknown = std::collections::BTreeSet::new();
+                while let Some(region) = stack.pop() {
+                    for field in crate::structured::ignored_modifiers(region) {
+                        if !ignored.contains(&field) {
+                            ignored.push(field);
+                        }
+                    }
+                    unknown.extend(region.unknown_fields.keys());
+                    stack.extend(region.base.as_deref());
+                    for nested in
+                        [&region.union, &region.subtract, &region.intersect].into_iter().flatten()
+                    {
+                        stack.extend(nested.iter());
+                    }
+                }
+                if !ignored.is_empty() {
+                    self.issues.push(
+                        ValidationIssue::warning(
+                            line_number,
+                            IssueType::IgnoredModifier,
+                            format!(
+                                "Region {} uses {} which {} not supported and {} ignored at render",
+                                token,
+                                ignored.join(", "),
+                                if ignored.len() == 1 { "is" } else { "are" },
+                                if ignored.len() == 1 { "is" } else { "are" },
+                            ),
+                        )
+                        .with_context(format!("sprite \"{}\"", name)),
+                    );
+                }
+                for field in unknown {
+                    self.issues.push(
+                        ValidationIssue::warning(
+                            line_number,
+                            IssueType::UnknownField,
+                            format!(
+                                "Region {} has unknown field \"{}\", which is ignored at render",
+                                token, field
+                            ),
+                        )
+                        .with_context(format!("sprite \"{}\"", name)),
+                    );
+                }
+            }
+        }
+
         // Rasterize the regions the way the renderer will (same two-pass
         // order for fill/auto-shadow references) and warn on what the
         // renderer would silently swallow: zero-pixel regions and pixels
@@ -1115,43 +1239,6 @@ impl Validator {
                     .with_context(format!("sprite \"{}\"", name)),
                 );
             }
-            // Fields the renderer parses but does not apply, including those on
-            // nested union/base/subtract/intersect regions.
-            let mut region_names: Vec<&String> = regions.keys().collect();
-            region_names.sort();
-            for token in region_names {
-                let mut stack = vec![&regions[token]];
-                let mut ignored: Vec<&'static str> = Vec::new();
-                while let Some(region) = stack.pop() {
-                    for field in crate::structured::ignored_modifiers(region) {
-                        if !ignored.contains(&field) {
-                            ignored.push(field);
-                        }
-                    }
-                    stack.extend(region.base.as_deref());
-                    for nested in
-                        [&region.union, &region.subtract, &region.intersect].into_iter().flatten()
-                    {
-                        stack.extend(nested.iter());
-                    }
-                }
-                if !ignored.is_empty() {
-                    self.issues.push(
-                        ValidationIssue::warning(
-                            line_number,
-                            IssueType::IgnoredModifier,
-                            format!(
-                                "Region {} uses {} which {} not supported and {} ignored at render",
-                                token,
-                                ignored.join(", "),
-                                if ignored.len() == 1 { "is" } else { "are" },
-                                if ignored.len() == 1 { "is" } else { "are" },
-                            ),
-                        )
-                        .with_context(format!("sprite \"{}\"", name)),
-                    );
-                }
-            }
             if width > 0 && height > 0 {
                 let mut raster_warnings = Vec::new();
                 let rasterized = crate::structured::rasterize_regions(
@@ -1160,6 +1247,7 @@ impl Validator {
                     height,
                     &mut raster_warnings,
                 );
+                self.validate_region_constraints(line_number, sprite, regions, &rasterized);
 
                 let mut tokens: Vec<&String> = rasterized.keys().collect();
                 tokens.sort();

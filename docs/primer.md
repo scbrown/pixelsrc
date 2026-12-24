@@ -72,7 +72,9 @@ Do not interpret a zero-pixel warning as proof that a path parsed successfully.
 
 `round` rounds rectangle/stroke corners; `thickness` widens strokes/lines.
 `repeat: [columns,rows]` tiles with a step equal to the shape bounds plus
-`spacing: [x,y]`. Spacing without repeat is ignored and diagnosed.
+`spacing: [x,y]`. Unknown fields, and fields with no effect on
+their region such as spacing without repeat, are ignored with a warning and are
+errors with `--strict`.
 Region `transform` accepts exact pixel transforms: integer translation and
 positive integer scale, and rotations in multiples of 90 degrees. Unsupported
 operations are errors, not approximate rendering. Region `translate: [dx,dy]`
@@ -90,7 +92,8 @@ Higher `z` draws over lower `z`; otherwise definition order applies.
 ```
 
 `auto-outline` surrounds another region's silhouette; `auto-shadow` offsets its
-pixels. Keep their source region defined and nonempty.
+pixels. Keep their source region defined and nonempty. An outline fills diagonal
+corners; add `connectivity:4` to leave them open like a hand-drawn outline.
 
 ### Derived Regions
 

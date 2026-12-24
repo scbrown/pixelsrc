@@ -162,6 +162,12 @@ pub fn get_modifier_completions() -> Vec<CompletionItem> {
             "\"auto-outline\": \"body\"",
         ),
         make_completion(
+            "connectivity",
+            "Neighbors of auto-outline/inset: 8 (default) or 4 (open corners)",
+            CompletionItemKind::PROPERTY,
+            "connectivity: 4",
+        ),
+        make_completion(
             "auto-shadow",
             "Generate shadow",
             CompletionItemKind::PROPERTY,

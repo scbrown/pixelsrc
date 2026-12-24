@@ -14,7 +14,7 @@
 // FEATURES DEMONSTRATED:
 // - Palette: color-mix, roles, relationships
 // - Shapes: ellipse, circle, polygon, points, line, rect, path
-// - Modifiers: symmetric, z, jitter, union
+// - Modifiers: symmetric, z, union
 // - Transforms: mirror-h, rotate, skew-x
 // - Compositions: layering sprites
 // - Animations: frame sequences
@@ -294,15 +294,14 @@
     "lip_shd": { "line": [[13, 33], [19, 33]], "z": 5 },
 
     // ========================================
-    // FEATURE: jitter { position: n }
+    // FEATURE: points
     // ========================================
-    // Randomized freckle positions
+    // Scattered freckle positions
     "freckle": {
       "points": [
         [18, 22], [20, 24], [22, 23], [19, 25],
         [10, 22], [12, 24], [14, 23], [11, 25]
       ],
-      "jitter": { "position": 1 },
       "z": 3
     },
 
@@ -883,7 +882,7 @@
   "size": [32, 40],
   "palette": "head_pal",
   "regions": {
-    // Scattered stubble points with jitter
+    // Scattered stubble points
     "beard_shd": {
       "points": [
         [8, 26], [10, 27], [12, 28], [14, 29], [16, 28], [18, 29], [20, 28], [22, 27], [24, 26],
@@ -891,7 +890,6 @@
         [10, 32], [12, 34], [14, 35], [16, 36], [18, 35], [20, 34], [22, 32],
         [14, 27], [16, 27], [18, 27]
       ],
-      "jitter": { "position": 1 },
       "z": 5
     }
   }
