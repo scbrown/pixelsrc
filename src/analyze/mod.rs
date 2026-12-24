@@ -1,12 +1,10 @@
 //! Corpus analysis for Pixelsrc files
 //!
 //! Provides tools to analyze pixelsrc files and extract metrics about:
-//! - Token frequency and co-occurrence
+//! - Token frequency and co-occurrence, counted from the rendered regions
 //! - Dimensional distribution
 //! - Structural patterns
-//! - Compression opportunities
 
-mod compression;
 mod dimensions;
 mod families;
 mod relationships;
@@ -16,7 +14,6 @@ mod shapes;
 mod tokens;
 
 // Re-export public API
-pub use compression::{CompressionEstimator, CompressionStats, RleStats, RowRepetitionStats};
 pub use dimensions::DimensionStats;
 pub use families::{TokenFamily, TokenFamilyDetector};
 pub use relationships::{
@@ -36,7 +33,7 @@ pub use tokens::{CoOccurrenceMatrix, TokenCounter};
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::{PaletteRef, RelationshipType, Role, Sprite};
+    use crate::models::{RelationshipType, Role};
     use crate::shapes;
     use std::collections::HashSet;
 
@@ -213,44 +210,6 @@ mod tests {
         assert!(prefixes.contains(&"color"));
         // {_} should not create a family
         assert!(!prefixes.iter().any(|p| p.is_empty() || *p == "_"));
-    }
-
-    // ========================================================================
-    // Compression estimation tests (13.4)
-    // ========================================================================
-
-    // NOTE: make_compression_test_sprite is deprecated - Sprite no longer has grid field.
-    // Compression tests that used this helper are now ignored. See TTP-7i4v.
-    #[allow(dead_code)]
-    fn make_compression_test_sprite(_name: &str, _grid: Vec<&str>) -> Sprite {
-        // Return a minimal v2 sprite without grid
-        Sprite {
-            name: _name.to_string(),
-            size: None,
-            palette: PaletteRef::Named(String::new()),
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn test_analyze_row_rle_empty() {
-        let (tokens, runs, unique) = CompressionEstimator::analyze_row_rle("");
-        assert_eq!(tokens, 0);
-        assert_eq!(runs, 0);
-        assert_eq!(unique, 0);
-    }
-
-    #[test]
-    fn test_rle_stats_merge() {
-        let mut stats1 =
-            RleStats { total_tokens: 10, total_runs: 5, total_rows: 2, total_unique_per_row: 4 };
-        let stats2 =
-            RleStats { total_tokens: 20, total_runs: 8, total_rows: 3, total_unique_per_row: 6 };
-        stats1.merge(&stats2);
-        assert_eq!(stats1.total_tokens, 30);
-        assert_eq!(stats1.total_runs, 13);
-        assert_eq!(stats1.total_rows, 5);
-        assert_eq!(stats1.total_unique_per_row, 10);
     }
 
     // ========================================================================
@@ -446,12 +405,33 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "Flaky test - passes individually but fails in full suite"]
     fn test_detect_shape_line() {
         let pixels = shapes::rasterize_line((0, 0), (10, 5));
         let (shape, confidence) = detect_shape(&pixels);
         assert!(matches!(shape, DetectedShape::Line(_)));
         assert!(confidence >= 0.95);
+    }
+
+    /// A line whose slope ties in Bresenham's rounding covers different pixels in
+    /// each direction, so detection must not depend on set iteration order.
+    #[test]
+    fn test_detect_line_is_independent_of_set_order() {
+        for (from, to) in [((0, 0), (10, 5)), ((10, 5), (0, 0)), ((0, 0), (1, 1))] {
+            for _ in 0..64 {
+                // Every new HashSet hashes with different keys.
+                let pixels = shapes::rasterize_line(from, to);
+                let detection = detect_line(&pixels).expect("rasterized line is a line");
+                assert_eq!(detection.confidence, 1.0);
+                let [start, end] = detection.shape[..] else { panic!("two endpoints") };
+                assert_eq!(shapes::rasterize_line(start.into(), end.into()), pixels);
+                assert_eq!(detection.shape, detect_line(&pixels.clone()).unwrap().shape);
+            }
+        }
+        // Both directions of an adjacent pair match; the smaller point comes first.
+        for _ in 0..64 {
+            let pixels: HashSet<(i32, i32)> = [(1, 1), (0, 0)].into_iter().collect();
+            assert_eq!(detect_line(&pixels).unwrap().shape, [[0, 0], [1, 1]]);
+        }
     }
 
     #[test]

@@ -20,10 +20,10 @@ impl DimensionStats {
         *self.dimensions.entry((width, height)).or_insert(0) += 1;
     }
 
-    /// Get dimension counts sorted by frequency.
+    /// Get dimension counts sorted by frequency, ties by size.
     pub fn sorted_by_frequency(&self) -> Vec<((u32, u32), usize)> {
         let mut items: Vec<_> = self.dimensions.iter().map(|(k, v)| (*k, *v)).collect();
-        items.sort_by_key(|b| std::cmp::Reverse(b.1));
+        items.sort_by_key(|&(size, count)| (std::cmp::Reverse(count), size));
         items
     }
 

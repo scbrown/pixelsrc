@@ -6,6 +6,13 @@
 
 **Depends on:** Phase 0 (Core CLI exists)
 
+> **Update for the region format:** this plan was written for the grid format. `pxl analyze`
+> now resolves regions as the renderer does and counts visible pixels per token. The
+> compression estimates of task 14.5 (run-length encoding, row repetition) are removed: a
+> region file stores shapes, not rows of tokens, so they do not describe it. The structural
+> patterns of task 14.3 are not part of the report. See
+> [the command reference](../book/src/cli/analyze.md) for the current output.
+
 ---
 
 ## Scope

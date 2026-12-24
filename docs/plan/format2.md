@@ -749,7 +749,7 @@ interface StateEffect {
 | `pxl fmt` | JSON5 formatting |
 | `pxl validate` | Validate constraints, roles, relationships |
 | `pxl show` | Display regions, role annotations |
-| `pxl analyze` | Report semantic metadata |
+| `pxl analyze` | Count visible pixels per token from regions |
 
 ### New Flags
 
