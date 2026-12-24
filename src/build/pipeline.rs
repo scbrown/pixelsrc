@@ -2,16 +2,17 @@
 //!
 //! The pipeline coordinates the execution of build targets in the correct order.
 
-use crate::atlas::{pack_atlas, AtlasBox, AtlasConfig as PackerConfig, SpriteInput};
+use crate::atlas::{pack_atlas, AtlasConfig as PackerConfig, AtlasMetadata, SpriteInput};
 use crate::build::project_registry::ProjectRegistry;
+use crate::build::result::Built;
 use crate::build::{BuildContext, BuildPlan, BuildResult, BuildTarget, TargetKind, TargetResult};
 use crate::models::TtpObject;
 use crate::parser::parse_stream;
-use crate::registry::{PaletteRegistry, ResolvedSprite, SpriteRegistry};
+use crate::registry::{PaletteRegistry, SpriteRegistry};
 use crate::renderer::{render_resolved, render_sprite};
 use crate::resolve_imports::ImportResolver;
 use rayon::prelude::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashSet};
 use std::fs::{self, File};
 use std::io::BufReader;
 use std::path::PathBuf;
@@ -207,22 +208,25 @@ impl BuildPipeline {
 
         // Execute based on target kind
         let build_result = match target.kind {
-            TargetKind::Image => crate::build::images::render(&self.context, target, objects),
-            TargetKind::Sprite => self.build_sprite(target, project_registry),
+            TargetKind::Image => {
+                crate::build::images::render(&self.context, target, objects).map(Built::from)
+            }
+            TargetKind::Sprite => self.build_sprite(target, project_registry).map(Built::from),
             TargetKind::Atlas => self.build_atlas(target, project_registry),
-            TargetKind::Animation => self.build_animation(target),
-            TargetKind::AnimationPreview => self.build_animation_preview(target),
+            TargetKind::Animation => self.build_animation(target).map(Built::from),
+            TargetKind::AnimationPreview => self.build_animation_preview(target).map(Built::from),
             TargetKind::Export => self.build_export(target),
         };
 
         let duration = start.elapsed();
 
         match build_result {
-            Ok(outputs) => {
+            Ok(built) => {
                 if self.context.is_verbose() {
                     println!("  Done in {:?}", duration);
                 }
-                TargetResult::success(target.id.clone(), outputs, duration)
+                TargetResult::success(target.id.clone(), built.outputs, duration)
+                    .with_warnings(built.warnings)
             }
             Err(e) => {
                 if self.context.is_verbose() {
@@ -481,7 +485,7 @@ impl BuildPipeline {
         &self,
         target: &BuildTarget,
         project_registry: Option<&ProjectRegistry>,
-    ) -> Result<Vec<std::path::PathBuf>, String> {
+    ) -> Result<Built, String> {
         // Validate sources exist
         for source in &target.sources {
             if !source.exists() {
@@ -510,22 +514,20 @@ impl BuildPipeline {
         let is_verbose = self.context.is_verbose();
         let multi_source = target.sources.len() > 1;
 
-        // Parse all source files and collect render tasks.
-        // Each render task contains resolved sprite data ready for rendering.
+        // Parse all source files and collect what to draw.
         //
         // When project_registry is available (two-pass mode), palette and sprite
         // resolution uses the shared project-wide registries, enabling cross-file
         // references (e.g., a sprite referencing a palette from another file).
-        struct RenderTask {
-            /// Resolved palette colors
-            colors: HashMap<String, String>,
-            /// The original sprite (for metadata)
-            sprite: crate::models::Sprite,
-            /// Qualified name for the atlas
-            qualified_name: String,
+        struct SourceFile<'a> {
+            path: &'a std::path::Path,
+            palettes: PaletteRegistry,
+            sprites: SpriteRegistry,
         }
 
-        let mut render_tasks: Vec<RenderTask> = Vec::new();
+        let mut files: Vec<SourceFile> = Vec::new();
+        // Index into `files`, name in that file, and name in the atlas.
+        let mut entries: Vec<(usize, String, String)> = Vec::new();
 
         for source in &target.sources {
             // Parse the source file
@@ -537,7 +539,8 @@ impl BuildPipeline {
             // Separate local items and import declarations
             let mut local_palette_registry = PaletteRegistry::new();
             let mut local_sprite_registry = SpriteRegistry::new();
-            let mut sprites = Vec::new();
+            // The sprites and variants of this file, in the order of the file.
+            let mut definitions = Vec::new();
             let mut file_imports = Vec::new();
             let mut file_local_names = HashSet::new();
 
@@ -551,19 +554,13 @@ impl BuildPipeline {
                     }
                     TtpObject::Sprite(s) => {
                         file_local_names.insert(s.name.clone());
-                        sprites.push(s);
+                        definitions.push(TtpObject::Sprite(s));
                     }
+                    variant @ TtpObject::Variant(_) => definitions.push(variant),
                     TtpObject::Import(imp) => {
                         file_imports.push(imp);
                     }
                     _ => {}
-                }
-            }
-
-            // Register sprites locally only when no project registry
-            if project_registry.is_none() {
-                for sprite in &sprites {
-                    local_sprite_registry.register_sprite(sprite.clone());
                 }
             }
 
@@ -600,7 +597,7 @@ impl BuildPipeline {
 
             // Select registries with import support
             let has_file_imports = !file_imports.is_empty();
-            let (mut effective_palette_reg, effective_sprite_reg) = if has_file_imports {
+            let (mut effective_palette_reg, mut effective_sprite_reg) = if has_file_imports {
                 if let Some(pr) = project_registry {
                     for palette_name in pr.palette_names() {
                         if let Some(loc) = pr.palette_location(palette_name) {
@@ -612,17 +609,33 @@ impl BuildPipeline {
                         }
                     }
                 }
-                for sprite in &sprites {
-                    if !local_sprite_registry.contains(&sprite.name) {
-                        local_sprite_registry.register_sprite(sprite.clone());
-                    }
-                }
                 (local_palette_registry, local_sprite_registry)
             } else if let Some(pr) = project_registry {
                 (pr.palettes.clone(), pr.sprites.clone())
             } else {
                 (local_palette_registry, local_sprite_registry)
             };
+
+            // Within a file, its own definitions come before those of other files.
+            let file_stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
+            for definition in definitions {
+                let name = match definition {
+                    TtpObject::Sprite(sprite) => {
+                        let name = sprite.name.clone();
+                        effective_sprite_reg.define_sprite(sprite);
+                        name
+                    }
+                    TtpObject::Variant(variant) => {
+                        let name = variant.name.clone();
+                        effective_sprite_reg.define_variant(variant);
+                        name
+                    }
+                    _ => continue,
+                };
+                let frame_name =
+                    if multi_source { format!("{}:{}", file_stem, name) } else { name.clone() };
+                entries.push((files.len(), name, frame_name));
+            }
 
             let options =
                 crate::render_options::RenderOptions { palette: atlas_config.palette.clone() };
@@ -631,153 +644,64 @@ impl BuildPipeline {
                     options.palettes_for(&effective_palette_reg, &effective_sprite_reg)?;
             }
 
-            let palette_registry = &effective_palette_reg;
-            let sprite_registry = &effective_sprite_reg;
-
-            // Create render tasks for each sprite
-            let file_stem = source.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
-
-            for sprite in sprites {
-                let qualified_name = if multi_source {
-                    format!("{}:{}", file_stem, sprite.name)
-                } else {
-                    sprite.name.clone()
-                };
-
-                // Resolve palette colors
-                let colors = if sprite.source.is_some() || sprite.transform.is_some() {
-                    // Use SpriteRegistry to resolve source references and apply transforms
-                    let resolved = sprite_registry
-                        .resolve(&sprite.name, palette_registry, is_strict)
-                        .map_err(|e| {
-                            format!(
-                                "Failed to resolve sprite '{}' in {}: {}",
-                                sprite.name,
-                                source.display(),
-                                e
-                            )
-                        })?;
-
-                    // Log any resolution warnings
-                    if is_verbose {
-                        for warning in &resolved.warnings {
-                            eprintln!("Warning: sprite '{}': {}", sprite.name, warning.message);
-                        }
-                    }
-
-                    resolved.palette
-                } else {
-                    // No transforms - use direct palette resolution
-                    let resolved_palette = if is_strict {
-                        palette_registry.resolve_strict(&sprite).map_err(|e| {
-                            format!(
-                                "Failed to resolve palette for '{}' in {}: {}",
-                                sprite.name,
-                                source.display(),
-                                e
-                            )
-                        })?
-                    } else {
-                        let result = palette_registry.resolve_lenient(&sprite);
-                        if let Some(warning) = result.warning {
-                            if is_verbose {
-                                eprintln!("Warning: {}", warning.message);
-                            }
-                        }
-                        result.palette
-                    };
-
-                    resolved_palette.colors
-                };
-
-                render_tasks.push(RenderTask { colors, sprite, qualified_name });
-            }
+            files.push(SourceFile {
+                path: source,
+                palettes: effective_palette_reg,
+                sprites: effective_sprite_reg,
+            });
         }
 
-        // Phase 2: Render sprites in parallel using Rayon
-        let render_results: Vec<Result<SpriteInput, String>> = render_tasks
+        // Phase 2: Draw the sprites in parallel using Rayon
+        let drawn = entries
             .into_par_iter()
-            .map(|task| {
-                // Render the sprite using resolved regions and colors
-                let resolved = ResolvedSprite {
-                    name: task.sprite.name.clone(),
-                    size: task.sprite.size,
-                    palette: task.colors,
-                    warnings: vec![],
-                    nine_slice: task.sprite.nine_slice.clone(),
-                    regions: task.sprite.regions.clone(),
-                };
-                let (image, render_warnings) = render_resolved(&resolved);
-
-                // Handle render warnings
-                if !render_warnings.is_empty() {
-                    if is_strict {
-                        let warnings: Vec<String> =
-                            render_warnings.iter().map(|w| w.message.clone()).collect();
-                        return Err(format!(
-                            "Render warnings for '{}': {}",
-                            task.sprite.name,
-                            warnings.join("; ")
-                        ));
-                    } else if is_verbose {
-                        for warning in &render_warnings {
-                            eprintln!(
-                                "Warning: sprite '{}': {}",
-                                task.sprite.name, warning.message
-                            );
-                        }
-                    }
+            .map(|(file, name, frame_name)| {
+                let file = &files[file];
+                let context = format!("sprite '{}' in {}", name, file.path.display());
+                let sprite = crate::atlas_sprites::draw(
+                    &name,
+                    frame_name,
+                    &file.sprites,
+                    &file.palettes,
+                    scale,
+                    is_strict,
+                )
+                .map_err(|e| format!("{}: {}", context, e))?;
+                let warnings: Vec<String> =
+                    sprite.warnings.iter().map(|w| format!("{}: {}", context, w)).collect();
+                if is_strict && !warnings.is_empty() {
+                    return Err(warnings.join("; "));
                 }
-
-                // Canvas size before scaling, for checking attachment points
-                let canvas = (image.width(), image.height());
-
-                // Apply scale if configured
-                let final_image = if scale > 1 {
-                    image::imageops::resize(
-                        &image,
-                        image.width() * scale,
-                        image.height() * scale,
-                        image::imageops::FilterType::Nearest,
-                    )
-                } else {
-                    image
-                };
-
-                // Extract metadata (origin and boxes)
-                let origin = task.sprite.metadata.as_ref().and_then(|m| m.origin);
-                let boxes = task.sprite.metadata.as_ref().and_then(|m| {
-                    m.boxes.as_ref().map(|b| {
-                        b.iter()
-                            .map(|(name, cb)| {
-                                (name.clone(), AtlasBox { x: cb.x, y: cb.y, w: cb.w, h: cb.h })
-                            })
-                            .collect::<HashMap<_, _>>()
-                    })
-                });
-
-                let points = task
-                    .sprite
-                    .metadata
-                    .as_ref()
-                    .and_then(|m| m.points.as_ref())
-                    .map(|p| crate::atlas::checked_points(p, canvas, scale))
-                    .transpose()
-                    .map_err(|e| format!("sprite '{}': {}", task.sprite.name, e))?;
-
-                Ok(SpriteInput {
-                    name: task.qualified_name,
-                    image: final_image,
-                    origin,
-                    boxes,
-                    points,
-                })
+                Ok((sprite.input, warnings))
             })
-            .collect();
+            .collect::<Result<Vec<_>, String>>()?;
 
-        // Collect results, propagating any errors
-        let sprite_inputs: Vec<SpriteInput> =
-            render_results.into_iter().collect::<Result<Vec<_>, _>>()?;
+        let mut sprite_inputs: Vec<SpriteInput> = Vec::new();
+        let mut warnings = Vec::new();
+        for (input, sprite_warnings) in drawn {
+            sprite_inputs.push(input);
+            warnings.extend(sprite_warnings);
+        }
+
+        // A frame name can only stand for one sprite. As everywhere in a lenient
+        // run, the last definition of a name counts.
+        let mut names = HashSet::new();
+        for index in (0..sprite_inputs.len()).rev() {
+            if !names.insert(sprite_inputs[index].name.clone()) {
+                let name = sprite_inputs.remove(index).name;
+                warnings.push(format!(
+                    "Atlas '{}' has two sprites named '{}', using the last one",
+                    target.name, name
+                ));
+            }
+        }
+        if is_strict && !warnings.is_empty() {
+            return Err(warnings.join("; "));
+        }
+        if is_verbose {
+            for warning in &warnings {
+                eprintln!("Warning: {}", warning);
+            }
+        }
 
         if sprite_inputs.is_empty() {
             return Err(format!("No sprites found in source files for atlas '{}'", target.name));
@@ -822,7 +746,55 @@ impl BuildPipeline {
             outputs.push(json_path);
         }
 
-        Ok(outputs)
+        Ok(Built { outputs, warnings })
+    }
+
+    /// Read the metadata of a built atlas, or `None` if there is no such file.
+    fn read_atlas(&self, name: &str) -> Result<Option<AtlasMetadata>, String> {
+        let path = self.context.out_dir().join(format!("{}.json", name));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let json_content = fs::read_to_string(&path)
+            .map_err(|e| format!("Failed to read atlas metadata: {}", e))?;
+        serde_json::from_str(&json_content)
+            .map(Some)
+            .map_err(|e| format!("Failed to parse atlas metadata: {}", e))
+    }
+
+    /// Leave out the frames whose Godot resource another export writes.
+    ///
+    /// Every sprite of every atlas has its resource in the same directory, under
+    /// the name of the sprite. If two atlases contain the same name, the first one
+    /// in name order has the resource, whatever was built before or at the same
+    /// time. Returns one warning for each atlas that shares names with this one.
+    fn drop_shared_godot_frames(
+        &self,
+        atlas_name: &str,
+        metadata: &mut AtlasMetadata,
+    ) -> Result<Vec<String>, String> {
+        let config = self.context.config();
+        let mut warnings = Vec::new();
+        let others: BTreeSet<&String> = config.atlases.keys().collect();
+        for other in others.into_iter().take_while(|other| other.as_str() < atlas_name) {
+            let Some(first) = self.read_atlas(other)? else { continue };
+            let shared: Vec<String> =
+                metadata.frames.keys().filter(|f| first.frames.contains_key(*f)).cloned().collect();
+            if shared.is_empty() {
+                continue;
+            }
+            metadata.frames.retain(|frame, _| !first.frames.contains_key(frame));
+            let mut files: Vec<String> =
+                shared.iter().take(5).map(|frame| format!("godot/{}.tres", frame)).collect();
+            if shared.len() > files.len() {
+                files.push(format!("{} more", shared.len() - files.len()));
+            }
+            warnings.push(format!(
+                "Atlases '{other}' and '{atlas_name}' both have a sprite for {}; using the one in '{other}'",
+                files.join(", "),
+            ));
+        }
+        Ok(warnings)
     }
 
     /// Build an animation target.
@@ -851,11 +823,7 @@ impl BuildPipeline {
     ///
     /// Export targets transform atlas metadata into game engine-specific formats.
     /// The target ID format is "export:{format}:{atlas_name}".
-    pub(crate) fn build_export(
-        &self,
-        target: &BuildTarget,
-    ) -> Result<Vec<std::path::PathBuf>, String> {
-        use crate::atlas::AtlasMetadata;
+    pub(crate) fn build_export(&self, target: &BuildTarget) -> Result<Built, String> {
         use crate::export::{
             godot::{GodotExportOptions, GodotExporter},
             libgdx::{LibGdxExportOptions, LibGdxExporter},
@@ -870,20 +838,14 @@ impl BuildPipeline {
         let format = parts[1];
         let atlas_name = parts[2];
 
-        // Find the atlas JSON metadata file
-        let atlas_json_path = self.context.out_dir().join(format!("{}.json", atlas_name));
-        if !atlas_json_path.exists() {
-            return Err(format!(
-                "Atlas metadata not found: {}. Build the atlas first.",
-                atlas_json_path.display()
-            ));
-        }
-
         // Load the atlas metadata
-        let json_content = fs::read_to_string(&atlas_json_path)
-            .map_err(|e| format!("Failed to read atlas metadata: {}", e))?;
-        let metadata: AtlasMetadata = serde_json::from_str(&json_content)
-            .map_err(|e| format!("Failed to parse atlas metadata: {}", e))?;
+        let mut metadata = self.read_atlas(atlas_name)?.ok_or_else(|| {
+            format!(
+                "Atlas metadata not found: {}. Build the atlas first.",
+                self.context.out_dir().join(format!("{}.json", atlas_name)).display()
+            )
+        })?;
+        let mut warnings = Vec::new();
 
         // Ensure output directory exists
         if let Some(parent) = target.output.parent() {
@@ -894,6 +856,16 @@ impl BuildPipeline {
         // Export based on format
         let outputs = match format {
             "godot" => {
+                let has_frames = !metadata.frames.is_empty();
+                warnings = self.drop_shared_godot_frames(atlas_name, &mut metadata)?;
+                if self.context.is_strict() && !warnings.is_empty() {
+                    return Err(warnings.join("; "));
+                }
+                if has_frames && metadata.frames.is_empty() && metadata.animations.is_empty() {
+                    // Other atlases have all the resources.
+                    return Ok(Built { outputs: Vec::new(), warnings });
+                }
+
                 let config = &self.context.config().exports.godot;
                 let exporter = GodotExporter::new()
                     .with_resource_path(&config.resource_path)
@@ -966,7 +938,7 @@ impl BuildPipeline {
             return Err(format!("Export target '{}' did not write its output files", target.id));
         }
 
-        Ok(outputs)
+        Ok(Built { outputs, warnings })
     }
 }
 

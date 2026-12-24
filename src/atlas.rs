@@ -44,7 +44,7 @@ pub struct AtlasFrame {
     pub origin: Option<[i32; 2]>,
     /// Collision boxes (hit, hurt, collide, trigger, etc.)
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub boxes: Option<HashMap<String, AtlasBox>>,
+    pub boxes: Option<BTreeMap<String, AtlasBox>>,
     /// Named attachment points `{name: [x, y]}` in frame pixels
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub points: Option<BTreeMap<String, [i32; 2]>>,
@@ -56,7 +56,7 @@ pub struct AtlasAnimation {
     pub frames: Vec<String>,
     pub fps: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub tags: Option<HashMap<String, AtlasTag>>,
+    pub tags: Option<BTreeMap<String, AtlasTag>>,
     /// Attachment point positions per frame: `{name: [[x, y] | null, ...]}`,
     /// one entry per frame (`null` where the point is hidden or undefined)
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -73,13 +73,16 @@ pub struct AtlasTag {
 }
 
 /// Complete atlas metadata
+///
+/// Frames and animations are kept in name order, so that every exporter writes the
+/// same file for the same atlas.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AtlasMetadata {
     pub image: String,
     pub size: [u32; 2],
-    pub frames: HashMap<String, AtlasFrame>,
-    #[serde(default, skip_serializing_if = "HashMap::is_empty")]
-    pub animations: HashMap<String, AtlasAnimation>,
+    pub frames: BTreeMap<String, AtlasFrame>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub animations: BTreeMap<String, AtlasAnimation>,
 }
 
 /// Result of atlas packing - may produce multiple atlases
@@ -97,7 +100,7 @@ pub struct SpriteInput {
     /// Optional origin point for this sprite
     pub origin: Option<[i32; 2]>,
     /// Optional collision boxes for this sprite
-    pub boxes: Option<HashMap<String, AtlasBox>>,
+    pub boxes: Option<BTreeMap<String, AtlasBox>>,
     /// Optional named attachment points for this sprite
     pub points: Option<BTreeMap<String, [i32; 2]>>,
 }
@@ -201,8 +204,8 @@ pub fn pack_atlas(
                 let metadata = AtlasMetadata {
                     image: image_name,
                     size: [0, 0], // Will be calculated later
-                    frames: HashMap::new(),
-                    animations: HashMap::new(),
+                    frames: BTreeMap::new(),
+                    animations: BTreeMap::new(),
                 };
 
                 atlases.push((RgbaImage::new(1, 1), metadata, shelves));
@@ -746,7 +749,7 @@ mod tests {
         let metadata = AtlasMetadata {
             image: "test.png".to_string(),
             size: [64, 64],
-            frames: HashMap::from([
+            frames: BTreeMap::from([
                 (
                     "sprite1".to_string(),
                     AtlasFrame {
@@ -772,7 +775,7 @@ mod tests {
                     },
                 ),
             ]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let json = serde_json::to_string_pretty(&metadata).unwrap();
@@ -794,8 +797,8 @@ mod tests {
         let mut metadata = AtlasMetadata {
             image: "test.png".to_string(),
             size: [64, 64],
-            frames: HashMap::new(),
-            animations: HashMap::new(),
+            frames: BTreeMap::new(),
+            animations: BTreeMap::new(),
         };
 
         add_animation_to_atlas(
@@ -819,7 +822,7 @@ mod tests {
             name: "player".to_string(),
             image: RgbaImage::from_pixel(32, 32, red),
             origin: Some([16, 32]),
-            boxes: Some(HashMap::from([
+            boxes: Some(BTreeMap::from([
                 ("hurt".to_string(), AtlasBox { x: 4, y: 0, w: 24, h: 32 }),
                 ("hit".to_string(), AtlasBox { x: 20, y: 8, w: 20, h: 16 }),
             ])),
@@ -854,7 +857,7 @@ mod tests {
         let metadata = AtlasMetadata {
             image: "test.png".to_string(),
             size: [32, 32],
-            frames: HashMap::from([(
+            frames: BTreeMap::from([(
                 "player_attack".to_string(),
                 AtlasFrame {
                     x: 0,
@@ -862,14 +865,14 @@ mod tests {
                     w: 32,
                     h: 32,
                     origin: Some([16, 32]),
-                    boxes: Some(HashMap::from([
+                    boxes: Some(BTreeMap::from([
                         ("hurt".to_string(), AtlasBox { x: 4, y: 0, w: 24, h: 32 }),
                         ("hit".to_string(), AtlasBox { x: 20, y: 8, w: 20, h: 16 }),
                     ])),
                     points: None,
                 },
             )]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let json = serde_json::to_string_pretty(&metadata).unwrap();

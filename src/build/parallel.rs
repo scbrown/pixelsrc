@@ -23,6 +23,7 @@
 //! println!("Built {} targets in {:?}", result.success_count(), result.total_duration);
 //! ```
 
+use crate::build::result::Built;
 use crate::build::{
     BuildContext, BuildError, BuildPlan, BuildResult, BuildTarget, TargetKind, TargetResult,
 };
@@ -317,22 +318,24 @@ impl ParallelBuild {
         // Execute based on target kind
         let build_result = match target.kind {
             TargetKind::Image => crate::build::images::load(&[target], context.is_strict())
-                .and_then(|objects| crate::build::images::render(context, target, &objects)),
-            TargetKind::Sprite => self.build_sprite(target),
+                .and_then(|objects| crate::build::images::render(context, target, &objects))
+                .map(Built::from),
+            TargetKind::Sprite => self.build_sprite(target).map(Built::from),
             TargetKind::Atlas => self.build_atlas(target),
-            TargetKind::Animation => self.build_animation(target),
-            TargetKind::AnimationPreview => self.build_animation_preview(target),
+            TargetKind::Animation => self.build_animation(target).map(Built::from),
+            TargetKind::AnimationPreview => self.build_animation_preview(target).map(Built::from),
             TargetKind::Export => self.build_export(target),
         };
 
         let duration = start.elapsed();
 
         match build_result {
-            Ok(outputs) => {
+            Ok(built) => {
                 if context.is_verbose() {
                     println!("  Done in {:?}", duration);
                 }
-                TargetResult::success(target.id.clone(), outputs, duration)
+                TargetResult::success(target.id.clone(), built.outputs, duration)
+                    .with_warnings(built.warnings)
             }
             Err(e) => {
                 if context.is_verbose() {
@@ -354,7 +357,7 @@ impl ParallelBuild {
     }
 
     /// Build an atlas target.
-    fn build_atlas(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
+    fn build_atlas(&self, target: &BuildTarget) -> Result<Built, String> {
         let pipeline = crate::build::BuildPipeline::new(self.context.clone());
         let registry = pipeline.load_project_registry().map_err(|e| e.to_string())?;
         pipeline.build_atlas(target, registry.as_ref())
@@ -379,7 +382,7 @@ impl ParallelBuild {
     }
 
     /// Build an export target.
-    fn build_export(&self, target: &BuildTarget) -> Result<Vec<PathBuf>, String> {
+    fn build_export(&self, target: &BuildTarget) -> Result<Built, String> {
         crate::build::BuildPipeline::new(self.context.clone()).build_export(target)
     }
 }

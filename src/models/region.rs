@@ -81,8 +81,8 @@ macro_rules! region_model {
 region_model! {
 /// Region definition for structured sprites (Format v2).
 ///
-/// Defines a single region (token) using shape primitives, compound operations,
-/// constraints, and modifiers.
+/// Defines a single region using shape primitives, compound operations,
+/// constraints, and modifiers. Its name is its palette token, unless `token` is set.
 ///
 /// Example:
 /// ```json5
@@ -105,6 +105,10 @@ pub struct RegionDef {
     /// serialization keeps them so that formatting a file never deletes them.
     #[serde(flatten)]
     pub unknown_fields: std::collections::BTreeMap<String, serde_json::Value>,
+
+    /// Palette token that colors this region (default: the name of the region).
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub token: Option<String>,
 
     /// Open SVG polyline, stroked with `stroke-width` or `thickness`.
     #[serde(skip_serializing_if = "Option::is_none", default)]
@@ -292,6 +296,11 @@ pub struct RegionDef {
 }
 
 impl RegionDef {
+    /// Palette token that colors this region, given the name of the region.
+    pub fn color_token<'a>(&'a self, name: &'a str) -> &'a str {
+        self.token.as_deref().unwrap_or(name)
+    }
+
     /// Diagnose invalid annular geometry before integer conversion or allocation.
     pub fn annular_error(&self) -> Option<String> {
         let values = if let Some(ring) = self.ring {

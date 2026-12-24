@@ -4,11 +4,11 @@
 //! The Aseprite JSON format is widely supported by game engines and sprite tools.
 
 use pixelsrc::atlas::{AtlasAnimation, AtlasFrame, AtlasMetadata};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 
 /// Build sample AtlasMetadata for Aseprite export testing.
 fn build_aseprite_metadata() -> AtlasMetadata {
-    let mut frames = HashMap::new();
+    let mut frames = BTreeMap::new();
     frames.insert(
         "player_idle".to_string(),
         AtlasFrame { x: 0, y: 0, w: 16, h: 16, origin: None, boxes: None, points: None },
@@ -22,7 +22,7 @@ fn build_aseprite_metadata() -> AtlasMetadata {
         AtlasFrame { x: 32, y: 0, w: 16, h: 16, origin: None, boxes: None, points: None },
     );
 
-    let mut animations = HashMap::new();
+    let mut animations = BTreeMap::new();
     animations.insert(
         "walk".to_string(),
         AtlasAnimation {

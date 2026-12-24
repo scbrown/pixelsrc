@@ -302,11 +302,12 @@ impl TokenGrid {
         region_order.sort_by_key(|(_, z)| *z);
 
         // Fill grid in z-order (last writer wins, matching render_structured)
-        for (token, _z) in &region_order {
-            if let Some(pixels) = rasterized.get(token) {
+        for (region, _z) in &region_order {
+            let token = regions[region].color_token(region);
+            if let Some(pixels) = rasterized.get(region) {
                 for &(x, y) in pixels {
                     if x >= 0 && x < width as i32 && y >= 0 && y < height as i32 {
-                        grid[y as usize][x as usize] = token.clone();
+                        grid[y as usize][x as usize] = token.to_string();
                     }
                 }
             }

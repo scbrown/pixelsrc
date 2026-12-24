@@ -767,14 +767,14 @@ pub fn export_unity(
 mod tests {
     use super::*;
     use crate::atlas::{AtlasAnimation, AtlasFrame};
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
     use tempfile::TempDir;
 
     fn create_test_metadata() -> AtlasMetadata {
         AtlasMetadata {
             image: "sprites.png".to_string(),
             size: [128, 128],
-            frames: HashMap::from([
+            frames: BTreeMap::from([
                 (
                     "player_idle".to_string(),
                     AtlasFrame {
@@ -812,7 +812,7 @@ mod tests {
                     },
                 ),
             ]),
-            animations: HashMap::from([(
+            animations: BTreeMap::from([(
                 "walk".to_string(),
                 AtlasAnimation {
                     frames: vec!["player_walk_1".to_string(), "player_walk_2".to_string()],

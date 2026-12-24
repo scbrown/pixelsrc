@@ -6,7 +6,7 @@
 use crate::build::{BuildContext, BuildPlan, BuildTarget};
 use crate::config::AtlasConfig;
 use glob::glob;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 
 /// Error during source discovery.
@@ -122,14 +122,18 @@ pub fn create_build_plan(ctx: &BuildContext) -> Result<BuildPlan, DiscoveryError
         }
     }
 
-    // Create atlas targets
-    for (name, atlas_config) in &ctx.config().atlases {
+    // Create atlas targets in name order: which atlas has a Godot resource that
+    // two of them could write must not depend on the order of a hash map.
+    let atlases: BTreeMap<_, _> = ctx.config().atlases.iter().collect();
+    for (name, atlas_config) in &atlases {
         let sources = discover_atlas_sources(&src_dir, atlas_config)?;
         let output = out_dir.join(format!("{}.png", name));
-        plan.add_target(BuildTarget::atlas(name.clone(), sources, output));
+        plan.add_target(BuildTarget::atlas(name.to_string(), sources, output));
 
         // Keep empty declared targets so execution reports the missing sprites.
-        add_export_targets(&mut plan, ctx, name);
+        let earlier: Vec<&str> =
+            atlases.keys().map(|other| other.as_str()).take_while(|other| other != name).collect();
+        add_export_targets(&mut plan, ctx, name, &earlier);
     }
 
     // Create animation targets
@@ -192,16 +196,26 @@ fn discover_animation_sources(ctx: &BuildContext) -> Result<Vec<PathBuf>, Discov
 /// Note: Generic JSON export is NOT added here because `build_atlas` already
 /// produces JSON alongside PNG as the native atlas format. The exports here
 /// are for engine-specific formats that transform the atlas metadata.
-fn add_export_targets(plan: &mut BuildPlan, ctx: &BuildContext, atlas_name: &str) {
+///
+/// `earlier` names the atlases before this one. The Godot export leaves out the
+/// resources that they write, so it depends on them as well.
+fn add_export_targets(
+    plan: &mut BuildPlan,
+    ctx: &BuildContext,
+    atlas_name: &str,
+    earlier: &[&str],
+) {
     let out_dir = ctx.out_dir();
     let exports = &ctx.config().exports;
 
     // Godot export
     if exports.godot.enabled {
         let output = out_dir.join("godot").join(format!("{}.tres", atlas_name));
-        let mut target = BuildTarget::export(atlas_name.to_string(), "godot".to_string(), output)
-            .with_dependency(format!("atlas:{}", atlas_name));
-        target.sources.push(out_dir.join(format!("{}.json", atlas_name)));
+        let mut target = BuildTarget::export(atlas_name.to_string(), "godot".to_string(), output);
+        for name in earlier.iter().chain([&atlas_name]) {
+            target.dependencies.push(format!("atlas:{}", name));
+            target.sources.push(out_dir.join(format!("{}.json", name)));
+        }
         plan.add_target(target);
     }
 

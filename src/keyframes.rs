@@ -280,7 +280,7 @@ pub(crate) fn apply_pose(
             Some(token) => resolved.palette.get(token).cloned().ok_or_else(|| {
                 format!("keyframe region '{name}' token '{token}' is not in the palette of sprite '{sprite}'")
             })?,
-            None => match resolved.palette.get(name) {
+            None => match resolved.palette.get(region.color_token(name)) {
                 Some(color) => color.clone(),
                 None => continue,
             },
@@ -291,7 +291,11 @@ pub(crate) fn apply_pose(
             let alpha = (f64::from(rgba.0[3]) * state.opacity).round() as u8;
             color = format!("#{:02X}{:02X}{:02X}{:02X}", rgba.0[0], rgba.0[1], rgba.0[2], alpha);
         }
-        resolved.palette.insert(name.clone(), color);
+        // Other regions may use the same token, so this color gets a token of its
+        // own. No file can define one with this name.
+        let token = format!("\u{0}{name}");
+        resolved.palette.insert(token.clone(), color);
+        region.token = Some(token);
     }
     Ok(())
 }

@@ -18,7 +18,8 @@ CI validates it and renders every sprite, animation and composition in it.
 | `variant` | Recolor an existing sprite | `name`, `base`, `palette` |
 
 Tokens are semantic names such as `skin` or `outline`, without braces in region
-keys. `_` conventionally means transparency. Colors accept CSS names and hex
+keys. A region key is its color token; `left_eye: {token: 'eye', ...}` uses another
+token and frees the key. `_` conventionally means transparency. Colors accept CSS names and hex
 forms such as `#RGB`, `#RGBA`, `#RRGGBB` and `#RRGGBBAA`. A sprite can use an
 inline palette or the name of a preceding palette. Explicit `[width, height]`
 keeps the canvas predictable.

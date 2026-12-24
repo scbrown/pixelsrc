@@ -295,6 +295,9 @@ pub fn run_diff(file_a: &PathBuf, file_b: &PathBuf, sprite: Option<&str>, json: 
                             crate::diff::RegionChange::Changed { token, differing } => {
                                 serde_json::json!({"type": "changed", "token": token, "differing": differing})
                             }
+                            crate::diff::RegionChange::Recolored { token, old, new } => {
+                                serde_json::json!({"type": "recolored", "token": token, "old": old, "new": new})
+                            }
                         })
                         .collect();
                     obj["region_changes"] = serde_json::json!(region_changes);
