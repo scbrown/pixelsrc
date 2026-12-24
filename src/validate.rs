@@ -361,6 +361,29 @@ pub struct Validator {
     token_sprites: SpriteRegistry,
     token_palettes: PaletteRegistry,
     variant_lines: HashMap<String, usize>,
+    /// Sprites with `extends`, whose `from` references may name inherited regions.
+    extending_sprites: Vec<(usize, String)>,
+}
+
+/// Names of the regions that read, directly or through each other, a region
+/// that is not in `regions`.
+fn regions_reading_others(
+    regions: &indexmap::IndexMap<String, crate::models::RegionDef>,
+) -> HashSet<&str> {
+    let mut found: HashSet<&str> = HashSet::new();
+    loop {
+        let before = found.len();
+        for (name, region) in regions {
+            let mut refs = Vec::new();
+            crate::structured::region_references(region, &mut refs);
+            if refs.iter().any(|r| !regions.contains_key(*r) || found.contains(r)) {
+                found.insert(name);
+            }
+        }
+        if found.len() == before {
+            return found;
+        }
+    }
 }
 
 impl Default for Validator {
@@ -394,6 +417,7 @@ impl Validator {
             token_sprites: SpriteRegistry::new(),
             token_palettes: PaletteRegistry::new(),
             variant_lines: HashMap::new(),
+            extending_sprites: Vec::new(),
         }
     }
 
@@ -918,6 +942,10 @@ impl Validator {
         // Track as a local name
         self.local_names.insert(name.to_string());
 
+        if sprite.extends.is_some() {
+            self.extending_sprites.push((line_number, name.clone()));
+        }
+
         if let (Some(points), Some([w, h])) =
             (sprite.metadata.as_ref().and_then(|m| m.points.as_ref()), sprite.size)
         {
@@ -1229,7 +1257,7 @@ impl Validator {
                 regions
             };
             // Region transforms that cannot be applied exactly are errors.
-            for (token, message) in crate::structured::region_transform_errors(regions) {
+            for (token, message) in crate::structured::transform_string_errors(regions) {
                 self.issues.push(
                     ValidationIssue::error(
                         line_number,
@@ -1238,6 +1266,10 @@ impl Validator {
                     )
                     .with_context(format!("sprite \"{}\"", name)),
                 );
+            }
+            // An extending sprite is checked once its base is known.
+            if sprite.extends.is_none() {
+                self.validate_region_references(line_number, name, regions);
             }
             if width > 0 && height > 0 {
                 let mut raster_warnings = Vec::new();
@@ -1251,8 +1283,17 @@ impl Validator {
 
                 let mut tokens: Vec<&String> = rasterized.keys().collect();
                 tokens.sort();
+                // What a region makes of an inherited one is not known here.
+                let inherited = if sprite.extends.is_some() {
+                    regions_reading_others(regions)
+                } else {
+                    HashSet::new()
+                };
                 for token in tokens {
                     let pixels = &rasterized[token];
+                    if pixels.is_empty() && inherited.contains(token.as_str()) {
+                        continue;
+                    }
                     if pixels.is_empty() {
                         let mut issue = ValidationIssue::warning(
                             line_number,
@@ -1292,6 +1333,52 @@ impl Validator {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    /// Report `from` names that no region has, and regions that refer to each
+    /// other in a circle. `regions` must include those of the base sprite.
+    fn validate_region_references(
+        &mut self,
+        line_number: usize,
+        sprite: &str,
+        regions: &indexmap::IndexMap<String, crate::models::RegionDef>,
+    ) {
+        let context = format!("sprite \"{}\"", sprite);
+        for (token, message) in crate::structured::from_errors(regions) {
+            self.issues.push(
+                ValidationIssue::error(
+                    line_number,
+                    IssueType::InvalidTransform,
+                    format!("Region {} has an invalid {}", token, message),
+                )
+                .with_context(context.clone()),
+            );
+        }
+        // The renderer draws a circle of other references and ignores one of them.
+        let errors = crate::structured::from_cycles(regions);
+        for cycle in crate::structured::region_cycles(regions) {
+            if !errors.contains(&cycle) {
+                let message = crate::structured::cycle_message(&cycle);
+                self.issues.push(
+                    ValidationIssue::warning(
+                        line_number,
+                        IssueType::CircularDependency,
+                        format!("Region {}: {}", cycle[0], message),
+                    )
+                    .with_context(context.clone()),
+                );
+            }
+        }
+    }
+
+    /// Check the references of extending sprites, now that every base is known.
+    fn validate_inherited_references(&mut self) {
+        for (line, name) in std::mem::take(&mut self.extending_sprites) {
+            let resolved = self.token_sprites.resolve(&name, &self.token_palettes, false);
+            if let Some(regions) = resolved.ok().and_then(|sprite| sprite.regions) {
+                self.validate_region_references(line, &name, &regions);
             }
         }
     }
@@ -1789,6 +1876,7 @@ impl Validator {
             self.validate_line(start_line, &accumulator);
         }
 
+        self.validate_inherited_references();
         self.report_unused_palette_tokens();
 
         Ok(())

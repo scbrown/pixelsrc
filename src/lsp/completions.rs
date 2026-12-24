@@ -174,6 +174,12 @@ pub fn get_modifier_completions() -> Vec<CompletionItem> {
             "connectivity: 4",
         ),
         make_completion(
+            "coverage",
+            "Pixels of a polygon: \"corners\" (default) or \"center\" (no one-pixel tip)",
+            CompletionItemKind::PROPERTY,
+            "coverage: \"center\"",
+        ),
+        make_completion(
             "auto-shadow",
             "Generate shadow",
             CompletionItemKind::PROPERTY,

@@ -36,7 +36,7 @@ pub enum RegionSeed {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(untagged)]
 pub enum RegionFrom {
-    /// Earlier named region to resample.
+    /// Named region to resample, written earlier or later.
     Region(String),
     /// Inclusive inset boundary depth.
     Depth(u32),
@@ -61,6 +61,19 @@ pub enum FillRule {
     Nonzero,
     /// Fill where the crossing count is odd.
     Evenodd,
+}
+
+/// Pixels that a `polygon` covers.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Coverage {
+    /// A corner is the pixel `[x, y]` and is always painted, so a single point
+    /// at the top is a row of one pixel.
+    #[default]
+    Corners,
+    /// A corner is a point of the pixel grid, as in SVG, and a pixel is painted
+    /// when its center is inside the polygon or on its edge (even-odd).
+    Center,
 }
 
 // Keep the public array-based API and the serde helper in sync.
@@ -150,6 +163,10 @@ pub struct RegionDef {
     /// Filled polygon from vertices: [[x, y], ...]
     #[serde(skip_serializing_if = "Option::is_none", default)]
     pub polygon: Option<Vec<[u32; 2]>>,
+
+    /// Pixels the `polygon` covers: "corners" (default) or "center".
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub coverage: Option<Coverage>,
 
     /// SVG path syntax, including curves, arcs and independent subpaths.
     #[serde(skip_serializing_if = "Option::is_none", default)]

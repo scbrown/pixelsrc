@@ -5,12 +5,13 @@
 //! operations, then rasterized and rendered in z-order.
 
 use crate::color::parse_color;
-use crate::models::{FillRule, RegionDef, RegionFrom, RegionSeed, Role};
+use crate::models::{Coverage, FillRule, RegionDef, RegionFrom, RegionSeed, Role};
 use crate::path::parse_subpaths;
 use crate::renderer::Warning;
 use crate::shapes::{
     dilate, flood_fill, intersect, rasterize_ellipse, rasterize_line, rasterize_points,
-    rasterize_polygon, rasterize_rounded_rect, rasterize_rounded_stroke, subtract, union,
+    rasterize_polygon, rasterize_polygon_centers, rasterize_rounded_rect, rasterize_rounded_stroke,
+    subtract, union,
 };
 use image::{Rgba, RgbaImage};
 use std::collections::{HashMap, HashSet};
@@ -90,10 +91,7 @@ pub fn rasterize_region(
                 Err(e) => warnings.push(Warning::new(e)),
             }
         } else {
-            warnings.push(Warning::new(format!(
-                "Unknown or forward region '{}' in from reference",
-                name
-            )));
+            warnings.push(Warning::new(format!("Unknown region '{}' in from reference", name)));
         }
     } else if let Some(points_data) = &region.points {
         let points: Vec<(i32, i32)> =
@@ -170,7 +168,10 @@ pub fn rasterize_region(
     } else if let Some(polygon_data) = &region.polygon {
         let vertices: Vec<(i32, i32)> =
             polygon_data.iter().map(|[x, y]| (*x as i32, *y as i32)).collect();
-        pixels = rasterize_polygon(&vertices);
+        pixels = match region.coverage.unwrap_or_default() {
+            Coverage::Corners => rasterize_polygon(&vertices),
+            Coverage::Center => rasterize_polygon_centers(&vertices),
+        };
     } else if let Some(path_str) = &region.path {
         match parse_subpaths(path_str) {
             Ok(subpaths) => {
@@ -412,6 +413,7 @@ pub fn ignored_modifiers(region: &RegionDef) -> Vec<String> {
     ignored(region.thickness.is_some() && !strokes, "thickness");
     ignored(region.round.is_some() && !matches!(shape, "rect" | "stroke"), "round");
     ignored(region.fill_rule != FillRule::Nonzero && shape != "path", "fill-rule");
+    ignored(region.coverage.is_some() && shape != "polygon", "coverage");
     ignored(region.offset.is_some() && shape != "auto-shadow", "offset");
     ignored(region.origin.is_some() && shape != "from", "origin");
     ignored(
@@ -449,12 +451,7 @@ pub fn ignored_modifiers(region: &RegionDef) -> Vec<String> {
     ignored(region.antialias.is_some(), "antialias");
 
     // A nested region only contributes pixels to the named region around it.
-    let nested: Vec<&RegionDef> = region
-        .base
-        .as_deref()
-        .into_iter()
-        .chain([&region.union, &region.subtract, &region.intersect].into_iter().flatten().flatten())
-        .collect();
+    let nested: Vec<&RegionDef> = nested_regions(region).collect();
     for (is_set, field) in [
         (nested.iter().any(|sub| sub.token.is_some()), "token"),
         (nested.iter().any(|sub| sub.z.is_some()), "z"),
@@ -535,27 +532,30 @@ fn ignored_operations(region: &RegionDef, has_shape: bool) -> Vec<&'static str> 
     fields
 }
 
-/// Invalid region `transform` strings in `regions`, including on nested
-/// `union`/`base`/`subtract`/`intersect` regions, as `(token, message)` pairs
-/// sorted by token. A rotation that is not a multiple of 90deg, a non-integer
-/// scale or offset, or an unknown operation is an error at validate and render.
+/// Regions that cannot be drawn as written, as `(token, message)` pairs sorted
+/// by token: see [`transform_string_errors`] and [`from_errors`].
 pub fn region_transform_errors(
+    regions: &indexmap::IndexMap<String, RegionDef>,
+) -> Vec<(String, String)> {
+    let mut errors = transform_string_errors(regions);
+    errors.extend(from_errors(regions));
+    errors.sort();
+    errors
+}
+
+/// Invalid region `transform` strings in `regions`, including on nested
+/// `union`/`base`/`subtract`/`intersect` regions. A rotation that is not a
+/// multiple of 90deg, a non-integer scale or offset, or an unknown operation is
+/// an error at validate and render.
+pub(crate) fn transform_string_errors(
     regions: &indexmap::IndexMap<String, RegionDef>,
 ) -> Vec<(String, String)> {
     let mut errors = Vec::new();
     for (token, region) in regions {
         let mut stack = vec![region];
         while let Some(region) = stack.pop() {
-            if let Some(crate::models::RegionFrom::Region(source)) = &region.from {
-                if !regions.keys().take_while(|name| *name != token).any(|name| name == source) {
-                    errors.push((
-                        token.clone(),
-                        format!("from '{}' must name an earlier region", source),
-                    ));
-                }
-            }
             if let Some(transform) = &region.transform {
-                let check = if matches!(region.from, Some(crate::models::RegionFrom::Region(_))) {
+                let check = if matches!(region.from, Some(RegionFrom::Region(_))) {
                     crate::region_transform::parse_derived_transform(transform).map(|_| ())
                 } else {
                     crate::region_transform::parse_region_transform(transform).map(|_| ())
@@ -564,15 +564,38 @@ pub fn region_transform_errors(
                     errors.push((token.clone(), format!("transform '{}': {}", transform, e)));
                 }
             }
-            stack.extend(region.base.as_deref());
-            for nested in [&region.union, &region.subtract, &region.intersect].into_iter().flatten()
-            {
-                stack.extend(nested.iter());
-            }
+            stack.extend(nested_regions(region));
         }
     }
-    errors.sort();
     errors
+}
+
+/// Names in `from` that no region has, and circles that consist of `from` only.
+/// `regions` must be complete, so an extending sprite is checked once merged.
+pub(crate) fn from_errors(
+    regions: &indexmap::IndexMap<String, RegionDef>,
+) -> Vec<(String, String)> {
+    let mut errors = Vec::new();
+    for (token, region) in regions {
+        let mut sources = Vec::new();
+        from_references(region, &mut sources);
+        for source in sources.into_iter().filter(|source| !regions.contains_key(*source)) {
+            errors.push((token.clone(), format!("from '{}': no region has this name", source)));
+        }
+    }
+    for cycle in from_cycles(regions) {
+        errors.push((cycle[0].clone(), format!("from: {}", cycle_message(&cycle))));
+    }
+    errors
+}
+
+/// Regions nested directly inside a compound region.
+fn nested_regions(region: &RegionDef) -> impl Iterator<Item = &RegionDef> {
+    region
+        .base
+        .as_deref()
+        .into_iter()
+        .chain([&region.union, &region.subtract, &region.intersect].into_iter().flatten().flatten())
 }
 
 /// Inclusive `[lo, hi]` bound from a `[min, max]` range limit, clamped to `0..size`.
@@ -708,13 +731,13 @@ fn apply_repeat_and_jitter(
 }
 
 /// Collect the names of the other regions that `region` reads while rasterizing:
-/// `fill`, `except`, `auto-outline` and `auto-shadow` targets, including those
-/// nested inside `union`, `base`, `subtract` and `intersect`.
-fn region_references<'a>(region: &'a RegionDef, refs: &mut Vec<&'a str>) {
+/// `from`, `fill`, `except`, `inset`, `auto-outline` and `auto-shadow` targets,
+/// including those nested inside `union`, `base`, `subtract` and `intersect`.
+pub(crate) fn region_references<'a>(region: &'a RegionDef, refs: &mut Vec<&'a str>) {
     if let Some(target) = region.fill.as_deref().and_then(parse_fill_reference) {
         refs.push(target);
     }
-    if let Some(crate::models::RegionFrom::Region(target)) = &region.from {
+    if let Some(RegionFrom::Region(target)) = &region.from {
         refs.push(target);
     }
     if let Some(target) = &region.inset {
@@ -729,32 +752,114 @@ fn region_references<'a>(region: &'a RegionDef, refs: &mut Vec<&'a str>) {
     if let Some(tokens) = &region.except {
         refs.extend(tokens.iter().map(String::as_str));
     }
-    if let Some(base) = &region.base {
-        region_references(base, refs);
+    for sub in nested_regions(region) {
+        region_references(sub, refs);
     }
-    for nested in [&region.union, &region.subtract, &region.intersect].into_iter().flatten() {
-        for sub in nested {
-            region_references(sub, refs);
+}
+
+/// The part of [`region_references`] that comes from `from: "name"`.
+fn from_references<'a>(region: &'a RegionDef, refs: &mut Vec<&'a str>) {
+    if let Some(RegionFrom::Region(target)) = &region.from {
+        refs.push(target);
+    }
+    for sub in nested_regions(region) {
+        from_references(sub, refs);
+    }
+}
+
+/// Regions that refer to each other in a circle, so that no order resolves them.
+///
+/// Each circle is a list of names in the direction of the references, starting
+/// with the one written first. A region is listed in one circle at most.
+pub fn region_cycles(regions: &indexmap::IndexMap<String, RegionDef>) -> Vec<Vec<String>> {
+    find_cycles(regions, region_references)
+}
+
+/// Circles that consist of `from: "name"` references only.
+pub(crate) fn from_cycles(regions: &indexmap::IndexMap<String, RegionDef>) -> Vec<Vec<String>> {
+    find_cycles(regions, from_references)
+}
+
+/// Describe a circle of [`region_cycles`] with the names in it.
+pub(crate) fn cycle_message(cycle: &[String]) -> String {
+    let names: Vec<&str> = cycle.iter().chain(cycle.first()).map(String::as_str).collect();
+    format!("regions refer to each other in a circle: {}", names.join(" -> "))
+}
+
+fn find_cycles<'a>(
+    regions: &'a indexmap::IndexMap<String, RegionDef>,
+    references: fn(&'a RegionDef, &mut Vec<&'a str>),
+) -> Vec<Vec<String>> {
+    // Regions that are not known to be resolvable yet, with what they read.
+    let mut open: indexmap::IndexMap<&str, Vec<&str>> = regions
+        .iter()
+        .map(|(name, region)| {
+            let mut refs = Vec::new();
+            references(region, &mut refs);
+            (name.as_str(), refs)
+        })
+        .collect();
+    let mut cycles = Vec::new();
+    loop {
+        // Drop every region whose references can be resolved, until none is left.
+        loop {
+            let waiting: HashSet<&str> = open
+                .iter()
+                .filter(|(_, refs)| refs.iter().any(|name| open.contains_key(name)))
+                .map(|(name, _)| *name)
+                .collect();
+            if waiting.len() == open.len() {
+                break;
+            }
+            open.retain(|name, _| waiting.contains(name));
         }
+        // Each of the others waits for another one, so following the references
+        // comes back to a region on the path.
+        let Some(start) = open.keys().next().copied() else { break };
+        let mut path = vec![start];
+        let mut cycle = loop {
+            let last = path[path.len() - 1];
+            let Some(next) = open[last].iter().copied().find(|name| open.contains_key(name)) else {
+                break Vec::new();
+            };
+            match path.iter().position(|name| *name == next) {
+                Some(position) => break path.split_off(position),
+                None => path.push(next),
+            }
+        };
+        if cycle.is_empty() {
+            break;
+        }
+        let first = (0..cycle.len()).min_by_key(|&position| open.get_index_of(cycle[position]));
+        cycle.rotate_left(first.unwrap_or(0));
+        open.retain(|name, _| !cycle.contains(name));
+        cycles.push(cycle);
     }
+    cycles.sort_by_key(|cycle| regions.get_index_of(cycle[0]));
+    cycles.into_iter().map(|cycle| cycle.into_iter().map(str::to_string).collect()).collect()
 }
 
 /// Rasterize every region of a sprite, each one after the regions it refers to.
 ///
-/// A region that reads another (`fill: "inside(x)"`, `except`, `auto-outline`,
-/// `auto-shadow`) only sees it once it has been rasterized, and `regions` is an
-/// unordered map, so iteration order alone would make the result vary from run
-/// to run. Regions are resolved in dependency order, ties broken by name; any
-/// left in a reference cycle are rasterized last, in name order, and the
-/// unresolved references produce the usual warnings.
+/// A region that reads another (`from`, `fill: "inside(x)"`, `except`, `inset`,
+/// `auto-outline`, `auto-shadow`) only sees it once it has been rasterized, so
+/// regions are resolved in the order that follows from the names, and in the
+/// written order wherever nothing depends on it. A circle is reported with the
+/// names in it. Its regions are resolved as well, starting with the first by
+/// name, and a reference to one that is not resolved yet is ignored with a warning.
+///
+/// This order does not decide what is painted on top: see [`render_structured`].
 pub fn rasterize_regions(
     regions: &indexmap::IndexMap<String, RegionDef>,
     canvas_width: i32,
     canvas_height: i32,
     warnings: &mut Vec<Warning>,
 ) -> HashMap<String, HashSet<(i32, i32)>> {
+    for cycle in region_cycles(regions) {
+        let message = cycle_message(&cycle);
+        warnings.push(Warning::new(format!("Region '{}': {}", cycle[0], message)));
+    }
     let mut remaining: Vec<&String> = regions.keys().collect();
-    remaining.sort();
     let mut rasterized: HashMap<String, HashSet<(i32, i32)>> = HashMap::new();
 
     while !remaining.is_empty() {
@@ -765,8 +870,11 @@ pub fn rasterize_regions(
                 *r == token.as_str() || !regions.contains_key(*r) || rasterized.contains_key(*r)
             })
         });
-        // A cycle: nothing is ready, so take the first remaining region anyway.
-        let token = remaining.remove(ready.unwrap_or(0));
+        // A circle: nothing is ready, so take the first name anyway.
+        let next = ready.unwrap_or_else(|| {
+            (0..remaining.len()).min_by_key(|&index| remaining[index]).unwrap_or(0)
+        });
+        let token = remaining.remove(next);
         let pixels =
             rasterize_region(&regions[token], &rasterized, canvas_width, canvas_height, warnings);
         rasterized.insert(token.clone(), pixels);
@@ -1460,7 +1568,8 @@ mod tests {
         // Name order breaks the cycle: `a` runs first and cannot see `b`.
         assert_eq!(raster["a"].len(), 4);
         assert_eq!(raster["b"].len(), 3);
-        assert_eq!(warnings.len(), 1);
+        assert_eq!(warnings.len(), 2);
+        assert!(warnings[0].message.contains("a -> b -> a"), "{warnings:?}");
     }
 
     #[test]

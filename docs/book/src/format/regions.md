@@ -147,13 +147,43 @@ dot: { circle: [4, 4, 2] }  // [cx, cy, r]
 
 ### Polygon
 
-Filled polygon from vertices. **Winding order doesn't matter** - clockwise or counter-clockwise produces identical results.
+Filled polygon from vertices.
 
 ```json5
 hair: {
   polygon: [[4, 0], [12, 0], [14, 4], [2, 4]]
 }
 ```
+
+Optional: `coverage`, which says what a corner `[x, y]` is and so which pixels
+the polygon covers.
+
+- `"corners"` (default): a corner is the pixel `[x, y]`, and every corner is
+  painted. A polygon from 0 to 16 is 17 pixels wide. A roof with one point at the
+  top therefore starts with a row of one pixel, which looks like a spike when the
+  sides are flatter than 45 degrees. A slanted edge that falls between two pixels
+  is rounded toward the corner it starts from, so listing the corners the other
+  way round can move it by a pixel.
+- `"center"`: a corner is a point of the pixel grid, the top left corner of the
+  pixel `[x, y]`, as in SVG. A pixel is painted when its center is inside the
+  polygon or on its edge (even-odd). A polygon from 0 to 16 is 16 pixels wide,
+  like `rect: [0, 0, 16, 4]`; the winding does not matter and a symmetric polygon
+  gives a symmetric picture. A tip narrower than a pixel paints nothing.
+
+```json5
+roof: { polygon: [[8, 0], [16, 4], [0, 4]], coverage: "center" }
+```
+
+```
+"corners" (default)          "center"
+........#........            .......##........
+......#####......            .....######......
+....#########....            ...##########....
+..#############..            .##############..
+#################            .................
+```
+
+`coverage` applies to `polygon` only, also inside a compound region.
 
 > **Tip**: Keep polygons simple (3-5 vertices). Complex polygons with 6+ vertices may cause fill artifacts. Use `union` of simpler shapes instead.
 
@@ -450,6 +480,7 @@ region still renders, and both `pxl render` and `pxl validate` warn; with
 | `thickness` | `line`, `polyline`, `stroke`, `auto-outline`, and a `path` with an open subpath |
 | `round` | `rect`, `stroke` |
 | `fill-rule` | `path` |
+| `coverage` | `polygon` |
 | `offset` | `auto-shadow` |
 | `origin` | a region derived with `from: "name"` |
 | `to`, numeric `from` | `inset` |
@@ -461,6 +492,30 @@ A region draws one shape. A second shape field, or a compound operation next to
 a shape, is reported as well, for example `circle alongside rect`. A `jitter`
 without `x` or `y`, a `symmetric` other than `"x"`, `"y"` or `"xy"`, and a
 region-level `antialias` also have no effect and are reported.
+
+## Regions Made from Other Regions
+
+`from: "name"` copies the pixels of another region, optionally through a
+[transform](https://github.com/scbrown/pixelsrc/blob/main/docs/spec/format.md#derived-regions). The region it names may be written
+earlier or later. An outline round two shapes needs no particular order:
+
+```json5
+{
+  type: "sprite",
+  name: "figure",
+  size: [16, 16],
+  palette: { outline: "#000000", both: "#00000000", head: "#ffcc99", body: "#4169e1" },
+  regions: {
+    outline: { "auto-outline": "both" },
+    both: { union: [{ from: "head" }, { from: "body" }] },
+    head: { circle: [7, 5, 3] },
+    body: { rect: [4, 8, 7, 5] },
+  },
+}
+```
+
+`both` is written before `head` and `body`, so they are painted on top of it; see
+[Region Resolution Order](#region-resolution-order).
 
 ## Auto-Generation
 
@@ -555,29 +610,42 @@ _: "background"
 
 ## Region Resolution Order
 
-Regions are processed in two passes:
+Regions are processed in three steps:
 
-1. **Shape resolution** (dependency order): Each region is rasterized after its `fill`, `except`, `inset`, `auto-outline` and `auto-shadow` dependencies, including nested compound operations. A boundary may appear later in the source. Painting is a separate stable z sort over definition order.
+1. **Shape resolution** follows the names. A region is worked out after every
+   region it names in `from`, `fill`, `except`, `inset`, `auto-outline` or
+   `auto-shadow`, also inside compound operations. The named region may be written
+   earlier or later. Regions that do not depend on each other keep the written order.
 
-2. **Validation** (after all resolved): `pxl validate` checks the constraints (`within`, `adjacent-to`). These can reference any region.
+2. **Painting** follows `z`, and the written order where `z` is equal. Naming a
+   region does not change what is painted on top: a copy or a shadow written before
+   its source lies below it, one written after it lies above it.
 
-This enables streaming while catching errors:
+3. **Validation**: `pxl validate` checks the constraints (`within`, `adjacent-to`).
+   These can reference any region.
+
 ```json5
 regions: {
-  outline: { stroke: [0, 0, 16, 16] },     // defined first
-  skin: { fill: "inside(outline)" },        // OK: outline exists
-  eye: { rect: [5, 6, 2, 2] },
-  pupil: { points: [[6, 7]], within: "eye" } // OK: within is validation-only
+  skin: { fill: "inside(outline)" },         // OK: outline is worked out first
+  outline: { stroke: [0, 0, 16, 16] },
+  pupil: { points: [[6, 7]], within: "eye" }, // OK: within is validation-only
+  eye: { rect: [5, 6, 2, 2] }
 }
 ```
 
-**Error** (forward reference in pixel-affecting operation):
+Regions that need each other can not be worked out. The circle is reported with
+the names in it:
+
 ```json5
 regions: {
-  skin: { fill: "inside(outline)" },  // ERROR: outline not yet defined
-  outline: { stroke: [0, 0, 16, 16] }
+  a: { from: "b" },  // ERROR: regions refer to each other in a circle: a -> b -> a
+  b: { from: "a" }
 }
 ```
+
+A circle of `from` alone is an error. A circle through another reference, such as
+two regions that are `except` each other, is a warning and an error with
+`--strict`; one of the references in it is then ignored.
 
 ## Visual Reference
 

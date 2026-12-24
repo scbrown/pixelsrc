@@ -27,9 +27,9 @@ fn identity_flip_chain_and_clipping() {
 
 #[test]
 fn invalid_references_and_ordinary_transform_restrictions() {
-    for source in ["b", "missing"] {
+    for (source, error) in [("missing", "from 'missing'"), ("a", "a -> a")] {
         let defs = regions(json!({"a":{"from":source},"b":{"rect":[0,0,2,2]}}));
-        assert!(region_transform_errors(&defs).iter().any(|(_, s)| s.contains("earlier region")));
+        assert!(region_transform_errors(&defs).iter().any(|(_, s)| s.contains(error)));
     }
     for transform in ["rotate(27deg)", "scale(0.72)", "skewX(-27deg)"] {
         let defs = regions(json!({"a":{"rect":[0,0,2,2],"transform":transform}}));
