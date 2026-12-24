@@ -150,7 +150,8 @@ class Sprite:
             raise ValueError(f"{self.name}: cyclic source reference")
         seen.add(self.name)
         base_name = self.fields.get("source", self.fields.get("base"))
-        inherited_colors, tokens = {}, set(self.regions)
+        inherited_colors = {}
+        tokens = {shape.get("token", name) for name, shape in self.regions.items()}
         if base_name:
             base = self.document._objects.get(base_name)
             if not isinstance(base, Sprite):
