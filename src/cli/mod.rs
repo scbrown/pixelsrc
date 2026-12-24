@@ -475,6 +475,10 @@ pub enum Commands {
         #[arg(short, long)]
         force: bool,
 
+        /// Treat warnings as errors, like `strict = true` under `[validate]`
+        #[arg(long)]
+        strict: bool,
+
         /// Verbose output
         #[arg(short, long)]
         verbose: bool,
@@ -775,8 +779,8 @@ pub fn run() -> ExitCode {
             onion_fade,
             output.as_deref(),
         ),
-        Commands::Build { out, src, watch, dry_run, force, verbose } => {
-            build::run_build(out.as_deref(), src.as_deref(), watch, dry_run, force, verbose)
+        Commands::Build { out, src, watch, dry_run, force, strict, verbose } => {
+            build::run_build(out.as_deref(), src.as_deref(), watch, dry_run, force, strict, verbose)
         }
         Commands::New { asset_type, name, palette } => {
             build::run_new(&asset_type, &name, palette.as_deref())

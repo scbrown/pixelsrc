@@ -1720,7 +1720,10 @@ fn run_atlas_render(
     let mut sprite_inputs: Vec<SpriteInput> = Vec::new();
     let mut canvases: HashMap<String, (u32, u32)> = HashMap::new();
 
-    for sprite in sprites.values() {
+    // In name order, so that the same file always gives the same atlas.
+    let mut sorted: Vec<&Sprite> = sprites.values().collect();
+    sorted.sort_by(|a, b| a.name.cmp(&b.name));
+    for sprite in sorted {
         // Resolve palette
         let resolved = match &sprite.palette {
             PaletteRef::Named(name) if is_include_ref(name) => {

@@ -991,13 +991,13 @@ mod export_tests {
         ExportOptions, GodotExportOptions, GodotExporter, LibGdxExportOptions, LibGdxExporter,
         LibGdxFilterMode, LibGdxRepeatMode, UnityExportOptions, UnityExporter, UnityFilterMode,
     };
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
 
     fn create_test_atlas_metadata() -> AtlasMetadata {
         AtlasMetadata {
             image: "test_atlas.png".to_string(),
             size: [256, 256],
-            frames: HashMap::from([
+            frames: BTreeMap::from([
                 (
                     "idle_1".to_string(),
                     AtlasFrame {
@@ -1059,7 +1059,7 @@ mod export_tests {
                     },
                 ),
             ]),
-            animations: HashMap::from([
+            animations: BTreeMap::from([
                 (
                     "idle".to_string(),
                     AtlasAnimation {
@@ -1149,11 +1149,11 @@ mod export_tests {
         let metadata = AtlasMetadata {
             image: "static.png".to_string(),
             size: [64, 64],
-            frames: HashMap::from([(
+            frames: BTreeMap::from([(
                 "icon".to_string(),
                 AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None, points: None },
             )]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let exporter = GodotExporter::new();
@@ -1210,11 +1210,11 @@ mod export_tests {
         let metadata = AtlasMetadata {
             image: "test.png".to_string(),
             size: [128, 128],
-            frames: HashMap::from([(
+            frames: BTreeMap::from([(
                 "sprite".to_string(),
                 AtlasFrame { x: 10, y: 20, w: 32, h: 32, origin: None, boxes: None, points: None },
             )]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let exporter = UnityExporter::new();
@@ -1234,7 +1234,7 @@ mod export_tests {
         let metadata = AtlasMetadata {
             image: "test.png".to_string(),
             size: [128, 128],
-            frames: HashMap::from([(
+            frames: BTreeMap::from([(
                 "sprite".to_string(),
                 AtlasFrame {
                     x: 0,
@@ -1246,7 +1246,7 @@ mod export_tests {
                     points: None,
                 },
             )]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let exporter = UnityExporter::new();
@@ -1383,7 +1383,7 @@ mod export_tests {
         let metadata = AtlasMetadata {
             image: "test.png".to_string(),
             size: [64, 64],
-            frames: HashMap::from([(
+            frames: BTreeMap::from([(
                 "centered".to_string(),
                 AtlasFrame {
                     x: 0,
@@ -1395,7 +1395,7 @@ mod export_tests {
                     points: None,
                 },
             )]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let exporter = LibGdxExporter::new();
@@ -1412,11 +1412,11 @@ mod export_tests {
         let metadata = AtlasMetadata {
             image: "static.png".to_string(),
             size: [64, 64],
-            frames: HashMap::from([(
+            frames: BTreeMap::from([(
                 "icon".to_string(),
                 AtlasFrame { x: 0, y: 0, w: 64, h: 64, origin: None, boxes: None, points: None },
             )]),
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let temp = TempDir::new().unwrap();
@@ -1442,7 +1442,7 @@ mod export_tests {
     #[test]
     fn test_all_exporters_handle_large_atlas() {
         // Create a large atlas with many frames
-        let mut frames = HashMap::new();
+        let mut frames = BTreeMap::new();
         for i in 0..100 {
             frames.insert(
                 format!("frame_{}", i),
@@ -1462,7 +1462,7 @@ mod export_tests {
             image: "large.png".to_string(),
             size: [320, 320],
             frames,
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let temp = TempDir::new().unwrap();

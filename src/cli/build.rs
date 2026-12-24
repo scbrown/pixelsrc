@@ -12,6 +12,7 @@ pub fn run_build(
     watch: bool,
     dry_run: bool,
     force: bool,
+    strict: bool,
     verbose: bool,
 ) -> ExitCode {
     use crate::build::{BuildContext, BuildPipeline, IncrementalBuild, IncrementalStats};
@@ -50,6 +51,7 @@ pub fn run_build(
     let overrides = CliOverrides {
         out: out.map(|p| p.to_path_buf()),
         src: src.map(|p| p.to_path_buf()),
+        strict: strict.then_some(true),
         ..Default::default()
     };
     merge_cli_overrides(&mut config, &overrides);

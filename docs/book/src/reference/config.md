@@ -189,6 +189,12 @@ sprite_frames = true
 - `AnimationPlayer` resources for animations
 - `SpriteFrames` resources for animated sprites
 
+All atlases write their sprite resources to `godot/<sprite>.tres`. If two atlases
+have a sprite of the same name, the resource shows the one in the atlas whose name
+comes first in alphabetical order, and every build warns about the clash. With
+`strict = true` or `pxl build --strict` the clash is an error. The same input
+always builds the same files, in a clean, incremental or parallel build.
+
 ### [export.godot.tileset]
 
 Configure this table to add an `export:tileset:<atlas>` build target for every

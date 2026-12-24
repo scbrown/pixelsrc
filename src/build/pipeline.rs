@@ -2,8 +2,9 @@
 //!
 //! The pipeline coordinates the execution of build targets in the correct order.
 
-use crate::atlas::{pack_atlas, AtlasBox, AtlasConfig as PackerConfig, SpriteInput};
+use crate::atlas::{pack_atlas, AtlasBox, AtlasConfig as PackerConfig, AtlasMetadata, SpriteInput};
 use crate::build::project_registry::ProjectRegistry;
+use crate::build::result::Built;
 use crate::build::{BuildContext, BuildPlan, BuildResult, BuildTarget, TargetKind, TargetResult};
 use crate::models::TtpObject;
 use crate::parser::parse_stream;
@@ -11,7 +12,7 @@ use crate::registry::{PaletteRegistry, ResolvedSprite, SpriteRegistry};
 use crate::renderer::{render_resolved, render_sprite};
 use crate::resolve_imports::ImportResolver;
 use rayon::prelude::*;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::BufReader;
 use std::path::PathBuf;
@@ -207,22 +208,25 @@ impl BuildPipeline {
 
         // Execute based on target kind
         let build_result = match target.kind {
-            TargetKind::Image => crate::build::images::render(&self.context, target, objects),
-            TargetKind::Sprite => self.build_sprite(target, project_registry),
+            TargetKind::Image => {
+                crate::build::images::render(&self.context, target, objects).map(Built::from)
+            }
+            TargetKind::Sprite => self.build_sprite(target, project_registry).map(Built::from),
             TargetKind::Atlas => self.build_atlas(target, project_registry),
-            TargetKind::Animation => self.build_animation(target),
-            TargetKind::AnimationPreview => self.build_animation_preview(target),
+            TargetKind::Animation => self.build_animation(target).map(Built::from),
+            TargetKind::AnimationPreview => self.build_animation_preview(target).map(Built::from),
             TargetKind::Export => self.build_export(target),
         };
 
         let duration = start.elapsed();
 
         match build_result {
-            Ok(outputs) => {
+            Ok(built) => {
                 if self.context.is_verbose() {
                     println!("  Done in {:?}", duration);
                 }
-                TargetResult::success(target.id.clone(), outputs, duration)
+                TargetResult::success(target.id.clone(), built.outputs, duration)
+                    .with_warnings(built.warnings)
             }
             Err(e) => {
                 if self.context.is_verbose() {
@@ -481,7 +485,7 @@ impl BuildPipeline {
         &self,
         target: &BuildTarget,
         project_registry: Option<&ProjectRegistry>,
-    ) -> Result<Vec<std::path::PathBuf>, String> {
+    ) -> Result<Built, String> {
         // Validate sources exist
         for source in &target.sources {
             if !source.exists() {
@@ -752,7 +756,7 @@ impl BuildPipeline {
                             .map(|(name, cb)| {
                                 (name.clone(), AtlasBox { x: cb.x, y: cb.y, w: cb.w, h: cb.h })
                             })
-                            .collect::<HashMap<_, _>>()
+                            .collect::<BTreeMap<_, _>>()
                     })
                 });
 
@@ -776,8 +780,26 @@ impl BuildPipeline {
             .collect();
 
         // Collect results, propagating any errors
-        let sprite_inputs: Vec<SpriteInput> =
+        let mut sprite_inputs: Vec<SpriteInput> =
             render_results.into_iter().collect::<Result<Vec<_>, _>>()?;
+
+        // A frame name can only stand for one sprite. As everywhere in a lenient
+        // run, the last definition of a name counts.
+        let mut warnings = Vec::new();
+        let mut names = HashSet::new();
+        for index in (0..sprite_inputs.len()).rev() {
+            if !names.insert(sprite_inputs[index].name.clone()) {
+                let name = sprite_inputs.remove(index).name;
+                warnings.push(format!(
+                    "Atlas '{}' has two sprites named '{}', using the last one",
+                    target.name, name
+                ));
+            }
+        }
+        warnings.sort();
+        if is_strict && !warnings.is_empty() {
+            return Err(warnings.join("; "));
+        }
 
         if sprite_inputs.is_empty() {
             return Err(format!("No sprites found in source files for atlas '{}'", target.name));
@@ -822,7 +844,55 @@ impl BuildPipeline {
             outputs.push(json_path);
         }
 
-        Ok(outputs)
+        Ok(Built { outputs, warnings })
+    }
+
+    /// Read the metadata of a built atlas, or `None` if there is no such file.
+    fn read_atlas(&self, name: &str) -> Result<Option<AtlasMetadata>, String> {
+        let path = self.context.out_dir().join(format!("{}.json", name));
+        if !path.exists() {
+            return Ok(None);
+        }
+        let json_content = fs::read_to_string(&path)
+            .map_err(|e| format!("Failed to read atlas metadata: {}", e))?;
+        serde_json::from_str(&json_content)
+            .map(Some)
+            .map_err(|e| format!("Failed to parse atlas metadata: {}", e))
+    }
+
+    /// Leave out the frames whose Godot resource another export writes.
+    ///
+    /// Every sprite of every atlas has its resource in the same directory, under
+    /// the name of the sprite. If two atlases contain the same name, the first one
+    /// in name order has the resource, whatever was built before or at the same
+    /// time. Returns one warning for each atlas that shares names with this one.
+    fn drop_shared_godot_frames(
+        &self,
+        atlas_name: &str,
+        metadata: &mut AtlasMetadata,
+    ) -> Result<Vec<String>, String> {
+        let config = self.context.config();
+        let mut warnings = Vec::new();
+        let others: BTreeSet<&String> = config.atlases.keys().collect();
+        for other in others.into_iter().take_while(|other| other.as_str() < atlas_name) {
+            let Some(first) = self.read_atlas(other)? else { continue };
+            let shared: Vec<String> =
+                metadata.frames.keys().filter(|f| first.frames.contains_key(*f)).cloned().collect();
+            if shared.is_empty() {
+                continue;
+            }
+            metadata.frames.retain(|frame, _| !first.frames.contains_key(frame));
+            let mut files: Vec<String> =
+                shared.iter().take(5).map(|frame| format!("godot/{}.tres", frame)).collect();
+            if shared.len() > files.len() {
+                files.push(format!("{} more", shared.len() - files.len()));
+            }
+            warnings.push(format!(
+                "Atlases '{other}' and '{atlas_name}' both have a sprite for {}; using the one in '{other}'",
+                files.join(", "),
+            ));
+        }
+        Ok(warnings)
     }
 
     /// Build an animation target.
@@ -851,11 +921,7 @@ impl BuildPipeline {
     ///
     /// Export targets transform atlas metadata into game engine-specific formats.
     /// The target ID format is "export:{format}:{atlas_name}".
-    pub(crate) fn build_export(
-        &self,
-        target: &BuildTarget,
-    ) -> Result<Vec<std::path::PathBuf>, String> {
-        use crate::atlas::AtlasMetadata;
+    pub(crate) fn build_export(&self, target: &BuildTarget) -> Result<Built, String> {
         use crate::export::{
             godot::{GodotExportOptions, GodotExporter},
             libgdx::{LibGdxExportOptions, LibGdxExporter},
@@ -870,20 +936,14 @@ impl BuildPipeline {
         let format = parts[1];
         let atlas_name = parts[2];
 
-        // Find the atlas JSON metadata file
-        let atlas_json_path = self.context.out_dir().join(format!("{}.json", atlas_name));
-        if !atlas_json_path.exists() {
-            return Err(format!(
-                "Atlas metadata not found: {}. Build the atlas first.",
-                atlas_json_path.display()
-            ));
-        }
-
         // Load the atlas metadata
-        let json_content = fs::read_to_string(&atlas_json_path)
-            .map_err(|e| format!("Failed to read atlas metadata: {}", e))?;
-        let metadata: AtlasMetadata = serde_json::from_str(&json_content)
-            .map_err(|e| format!("Failed to parse atlas metadata: {}", e))?;
+        let mut metadata = self.read_atlas(atlas_name)?.ok_or_else(|| {
+            format!(
+                "Atlas metadata not found: {}. Build the atlas first.",
+                self.context.out_dir().join(format!("{}.json", atlas_name)).display()
+            )
+        })?;
+        let mut warnings = Vec::new();
 
         // Ensure output directory exists
         if let Some(parent) = target.output.parent() {
@@ -894,6 +954,16 @@ impl BuildPipeline {
         // Export based on format
         let outputs = match format {
             "godot" => {
+                let has_frames = !metadata.frames.is_empty();
+                warnings = self.drop_shared_godot_frames(atlas_name, &mut metadata)?;
+                if self.context.is_strict() && !warnings.is_empty() {
+                    return Err(warnings.join("; "));
+                }
+                if has_frames && metadata.frames.is_empty() && metadata.animations.is_empty() {
+                    // Other atlases have all the resources.
+                    return Ok(Built { outputs: Vec::new(), warnings });
+                }
+
                 let config = &self.context.config().exports.godot;
                 let exporter = GodotExporter::new()
                     .with_resource_path(&config.resource_path)
@@ -966,7 +1036,7 @@ impl BuildPipeline {
             return Err(format!("Export target '{}' did not write its output files", target.id));
         }
 
-        Ok(outputs)
+        Ok(Built { outputs, warnings })
     }
 }
 

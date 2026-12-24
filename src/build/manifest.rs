@@ -11,7 +11,7 @@
 //!
 //! ```json
 //! {
-//!   "version": 2,
+//!   "version": 3,
 //!   "created_at": "2024-01-15T10:30:00Z",
 //!   "updated_at": "2024-01-15T10:35:00Z",
 //!   "targets": {
@@ -60,7 +60,11 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 /// Current manifest format version.
-const MANIFEST_VERSION: u32 = 2;
+///
+/// Also raised when a release packs or exports the same sources differently, so
+/// that an existing output directory is built again: version 3 has one owner for
+/// each Godot resource and packs variants and derived sprites into atlases.
+const MANIFEST_VERSION: u32 = 3;
 
 /// Default manifest filename.
 pub const MANIFEST_FILENAME: &str = ".pxl-manifest.json";

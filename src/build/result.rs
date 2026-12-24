@@ -38,6 +38,21 @@ impl std::fmt::Display for BuildStatus {
     }
 }
 
+/// What a target that built wrote, and what there is to say about it.
+#[derive(Debug, Default)]
+pub(crate) struct Built {
+    /// Output files produced
+    pub outputs: Vec<PathBuf>,
+    /// Problems that strict mode would have reported as errors
+    pub warnings: Vec<String>,
+}
+
+impl From<Vec<PathBuf>> for Built {
+    fn from(outputs: Vec<PathBuf>) -> Self {
+        Self { outputs, warnings: Vec::new() }
+    }
+}
+
 /// Result of building a single target.
 #[derive(Debug, Clone)]
 pub struct TargetResult {

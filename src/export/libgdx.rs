@@ -294,11 +294,11 @@ impl Exporter for LibGdxExporter {
 mod tests {
     use super::*;
     use crate::atlas::{AtlasAnimation, AtlasFrame};
-    use std::collections::HashMap;
+    use std::collections::BTreeMap;
     use tempfile::tempdir;
 
     fn create_test_metadata() -> AtlasMetadata {
-        let mut frames = HashMap::new();
+        let mut frames = BTreeMap::new();
         frames.insert(
             "player_idle".to_string(),
             AtlasFrame { x: 0, y: 0, w: 32, h: 32, origin: None, boxes: None, points: None },
@@ -328,7 +328,7 @@ mod tests {
             },
         );
 
-        let mut animations = HashMap::new();
+        let mut animations = BTreeMap::new();
         animations.insert(
             "walk".to_string(),
             AtlasAnimation {
@@ -567,7 +567,7 @@ mod tests {
     fn test_export_empty_animations() {
         let exporter = LibGdxExporter::new();
 
-        let mut frames = HashMap::new();
+        let mut frames = BTreeMap::new();
         frames.insert(
             "sprite".to_string(),
             AtlasFrame { x: 0, y: 0, w: 16, h: 16, origin: None, boxes: None, points: None },
@@ -577,7 +577,7 @@ mod tests {
             image: "test.png".to_string(),
             size: [16, 16],
             frames,
-            animations: HashMap::new(),
+            animations: BTreeMap::new(),
         };
 
         let content = exporter.export_to_string(&metadata);

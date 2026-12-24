@@ -28,6 +28,8 @@ The build system supports:
 | `--src <DIR>` | Override source directory (default: from `pxl.toml` or `src/pxl/`) |
 | `-w, --watch` | Watch for changes and rebuild automatically |
 | `--dry-run` | Show what would be built without building |
+| `-f, --force` | Rebuild all targets, ignoring the incremental manifest |
+| `--strict` | Treat warnings as errors, like `strict = true` under `[validate]` |
 | `-v, --verbose` | Show detailed output including config path and file processing |
 
 ## Examples
@@ -159,9 +161,10 @@ The build system processes files through a multi-stage pipeline:
 The build system tracks file hashes and timestamps in a manifest file. On subsequent builds, it skips targets where:
 - Source files haven't changed
 - Output files still exist
-- No dependencies have been rebuilt
+- The last build of the target had no warnings, so a warning shows up on every
+  build until its cause is fixed
 
-Use `--force` flag (when available) to bypass incremental checking.
+Use `--force` to bypass incremental checking.
 
 ### Parallel Execution
 

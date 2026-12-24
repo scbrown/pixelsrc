@@ -138,6 +138,12 @@ sprite_frames = true
 | `animation_player` | boolean | `true` | Generate AnimationPlayer resources |
 | `sprite_frames` | boolean | `true` | Generate SpriteFrames resources |
 
+All atlases write their sprite resources to `godot/<sprite>.tres`. If two atlases
+have a sprite of the same name, the resource shows the one in the atlas whose name
+comes first in alphabetical order, and every build warns about the clash. With
+`strict = true` or `pxl build --strict` the clash is an error. The same input
+always builds the same files, in a clean, incremental or parallel build.
+
 #### Unity Export
 
 ```toml
@@ -183,7 +189,7 @@ missing_refs = "error"
 
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
-| `strict` | boolean | `false` | Treat warnings as errors |
+| `strict` | boolean | `false` | Treat warnings as errors; `pxl build --strict` does the same for one build |
 | `unused_palettes` | string | `"warn"` | `"error"`, `"warn"`, `"ignore"` |
 | `missing_refs` | string | `"error"` | `"error"`, `"warn"`, `"ignore"` |
 
