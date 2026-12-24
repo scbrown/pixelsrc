@@ -54,7 +54,7 @@ fn test_fast_cycle() {
     assert_eq!(info.total_frames, 3, "3 tokens = 3 frames");
 
     // Verify tokens
-    assert_eq!(info.cycle_tokens[0], vec!["{t1}", "{t2}", "{t3}"]);
+    assert_eq!(info.cycle_tokens[0], vec!["t1", "t2", "t3"]);
 }
 
 /// @demo format/animation/palette_cycle#timing_slow
@@ -72,7 +72,7 @@ fn test_slow_cycle() {
     assert_eq!(info.total_frames, 3, "3 tokens = 3 frames");
 
     // Verify tokens match fast cycle
-    assert_eq!(info.cycle_tokens[0], vec!["{t1}", "{t2}", "{t3}"]);
+    assert_eq!(info.cycle_tokens[0], vec!["t1", "t2", "t3"]);
 }
 
 /// @demo format/animation/palette_cycle#timing_sprite

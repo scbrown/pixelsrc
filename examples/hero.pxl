@@ -52,18 +52,23 @@
       z: 1,
     },
 
-    // Face/skin
+    // Face and hands (one region: a repeated key would replace the first).
+    // Above the shirt so the hands cover the sleeves; the face details are
+    // above the skin.
     skin: {
-      rect: [5, 5, 6, 4],            // Face area
-      z: 2,
+      union: [
+        { rect: [5, 5, 6, 4] },          // Face area
+        { points: [[4, 10], [11, 10]] }, // Hands
+      ],
+      z: 7,
     },
     skin_shadow: {
       points: [[7, 7], [8, 7]],      // Under nose shadow
-      z: 3,
+      z: 8,
     },
     eye: {
       points: [[6, 6], [9, 6]],      // Eyes
-      z: 4,
+      z: 9,
     },
 
     // Shirt (torso)
@@ -82,12 +87,6 @@
     shirt_sh: {
       points: [[6, 12], [9, 12]],    // Bottom shadow
       z: 6,
-    },
-
-    // Hands
-    skin: {
-      points: [[4, 10], [11, 10]],   // Hands (reusing skin)
-      z: 7,
     },
 
     // Pants
@@ -157,8 +156,8 @@
 }
 
 {
-  type: "variant",
+  type: "sprite",
   name: "hero_alt",
-  base: "hero_idle",
+  source: "hero_idle",
   palette: "hero_alt",
 }

@@ -30,11 +30,11 @@ fn test_palette_cycle_ping_pong() {
     assert_eq!(cycle.tokens.len(), 8, "Ping-pong cycle should have 8 tokens (5 + 3 reverse)");
 
     // Verify the ping-pong pattern
-    assert_eq!(cycle.tokens[0], "{p1}", "Start at p1");
-    assert_eq!(cycle.tokens[4], "{p5}", "Peak at p5 (middle)");
-    assert_eq!(cycle.tokens[5], "{p4}", "Reverse: p4");
-    assert_eq!(cycle.tokens[6], "{p3}", "Reverse: p3");
-    assert_eq!(cycle.tokens[7], "{p2}", "Reverse: p2 (ends before p1 to avoid double)");
+    assert_eq!(cycle.tokens[0], "p1", "Start at p1");
+    assert_eq!(cycle.tokens[4], "p5", "Peak at p5 (middle)");
+    assert_eq!(cycle.tokens[5], "p4", "Reverse: p4");
+    assert_eq!(cycle.tokens[6], "p3", "Reverse: p3");
+    assert_eq!(cycle.tokens[7], "p2", "Reverse: p2 (ends before p1 to avoid double)");
 
     // Verify frame count = token count
     let info = capture_palette_cycle_info(jsonl, "ping_pong_glow");
@@ -54,8 +54,8 @@ fn test_ping_pong_token_pattern() {
 
     // Full token sequence: forward to peak, then reverse (skipping endpoints to avoid double)
     let expected_tokens = vec![
-        "{p1}", "{p2}", "{p3}", "{p4}", "{p5}", // Forward
-        "{p4}", "{p3}", "{p2}", // Reverse (skip p1 to avoid double)
+        "p1", "p2", "p3", "p4", "p5", // Forward
+        "p4", "p3", "p2", // Reverse (skip p1 to avoid double)
     ];
     assert_eq!(info.cycle_tokens[0], expected_tokens);
 }

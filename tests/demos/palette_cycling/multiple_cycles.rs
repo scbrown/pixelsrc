@@ -27,13 +27,13 @@ fn test_palette_cycle_multiple() {
     // Verify water cycle (3 tokens, 300ms)
     let water_cycle = &cycles[0];
     assert_eq!(water_cycle.tokens.len(), 3, "Water cycle should have 3 tokens");
-    assert!(water_cycle.tokens.iter().all(|t| t.starts_with("{w")));
+    assert!(water_cycle.tokens.iter().all(|t| t.starts_with("w")));
     assert_eq!(water_cycle.duration, Some(300), "Water cycle duration should be 300ms");
 
     // Verify fire cycle (3 tokens, 200ms)
     let fire_cycle = &cycles[1];
     assert_eq!(fire_cycle.tokens.len(), 3, "Fire cycle should have 3 tokens");
-    assert!(fire_cycle.tokens.iter().all(|t| t.starts_with("{f")));
+    assert!(fire_cycle.tokens.iter().all(|t| t.starts_with("f")));
     assert_eq!(fire_cycle.duration, Some(200), "Fire cycle duration should be 200ms");
 
     // Verify total frames = LCM(3, 3) = 3
@@ -74,11 +74,11 @@ fn test_multiple_cycles_token_groups() {
 
     // Water tokens
     let water_tokens = &info.cycle_tokens[0];
-    assert_eq!(water_tokens, &vec!["{w1}", "{w2}", "{w3}"]);
+    assert_eq!(water_tokens, &vec!["w1", "w2", "w3"]);
 
     // Fire tokens
     let fire_tokens = &info.cycle_tokens[1];
-    assert_eq!(fire_tokens, &vec!["{f1}", "{f2}", "{f3}"]);
+    assert_eq!(fire_tokens, &vec!["f1", "f2", "f3"]);
 }
 
 /// @demo format/animation/palette_cycle#multiple_sprite

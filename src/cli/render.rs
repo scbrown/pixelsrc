@@ -209,6 +209,18 @@ pub fn run_render(
                 warning.message
             ));
         }
+        for (object, original) in parsed.objects.iter().zip(&parsed.sources) {
+            // The parsed sprite has already lost a repeated key, so check its text.
+            let TtpObject::Sprite(sprite) = object else { continue };
+            for key in crate::validate::duplicate_region_keys(&original.text) {
+                all_warnings.push(format!(
+                    "{}: Duplicate region key '{}' in sprite '{}', using latest",
+                    source.display(),
+                    key,
+                    sprite.name
+                ));
+            }
+        }
         objects.extend(parsed.objects.into_iter().map(|object| (source, object)));
     }
     if strict && !all_warnings.is_empty() {

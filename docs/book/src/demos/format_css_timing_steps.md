@@ -10,7 +10,7 @@ Animation that moves in discrete steps rather than smooth transitions.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "step_colors", "colors": {"{_}": "#00000000", "{s}": "#00FFFF"}}
+{"type": "palette", "name": "step_colors", "colors": {"_": "#00000000", "s": "#00FFFF"}}
 {"type": "sprite", "name": "step1", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step2", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step3", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
@@ -34,7 +34,7 @@ Steps timing where the first step happens immediately at start.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "step_colors", "colors": {"{_}": "#00000000", "{s}": "#00FFFF"}}
+{"type": "palette", "name": "step_colors", "colors": {"_": "#00000000", "s": "#00FFFF"}}
 {"type": "sprite", "name": "step1", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step2", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step3", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
@@ -58,7 +58,7 @@ Steps timing where the last step happens at the end.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "step_colors", "colors": {"{_}": "#00000000", "{s}": "#00FFFF"}}
+{"type": "palette", "name": "step_colors", "colors": {"_": "#00000000", "s": "#00FFFF"}}
 {"type": "sprite", "name": "step1", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step2", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step3", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
@@ -82,7 +82,7 @@ Instant jump to final value at animation start (alias for steps(1, jump-start)).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "step_colors", "colors": {"{_}": "#00000000", "{s}": "#00FFFF"}}
+{"type": "palette", "name": "step_colors", "colors": {"_": "#00000000", "s": "#00FFFF"}}
 {"type": "sprite", "name": "step1", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step2", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step3", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
@@ -106,7 +106,7 @@ Delayed jump to final value at animation end (alias for steps(1, jump-end)).
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "step_colors", "colors": {"{_}": "#00000000", "{s}": "#00FFFF"}}
+{"type": "palette", "name": "step_colors", "colors": {"_": "#00000000", "s": "#00FFFF"}}
 {"type": "sprite", "name": "step1", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step2", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step3", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
@@ -130,7 +130,7 @@ Comparison of steps(n), jump-start, jump-end, step-start, and step-end.
 <div class="demo-source">
 
 ```jsonl
-{"type": "palette", "name": "step_colors", "colors": {"{_}": "#00000000", "{s}": "#00FFFF"}}
+{"type": "palette", "name": "step_colors", "colors": {"_": "#00000000", "s": "#00FFFF"}}
 {"type": "sprite", "name": "step1", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step2", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
 {"type": "sprite", "name": "step3", "palette": "step_colors", "size": [2, 2], "regions": {"s": {"rect": [0, 0, 2, 2]}}}
