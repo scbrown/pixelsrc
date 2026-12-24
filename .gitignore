@@ -4,8 +4,6 @@
 # Python
 .venv/
 python/.venv/
-# Build output; maturin packs its own unfinished archive if this is not ignored
-python/dist/
 python/pixelsrc/*.so
 python/pixelsrc/__pycache__/
 python/tests/__pycache__/
