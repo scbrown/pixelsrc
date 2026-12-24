@@ -382,6 +382,12 @@ fn test_mcp_tool_analyze() {
     let parsed: serde_json::Value = serde_json::from_str(text).expect("should be valid JSON");
     assert_eq!(parsed["total_sprites"].as_u64().unwrap(), 1);
     assert_eq!(parsed["files_analyzed"].as_u64().unwrap(), 1);
+    assert_eq!(parsed["unmeasured_sprites"], 0);
+    assert_eq!(
+        parsed["top_tokens"],
+        serde_json::json!([{ "token": "x", "count": 1, "percentage": 100.0 }])
+    );
+    assert!(parsed["avg_palette_size"].is_null(), "no named palette to average");
 
     client.shutdown();
 }

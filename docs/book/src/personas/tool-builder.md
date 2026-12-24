@@ -194,26 +194,14 @@ pxl diff old/hero.pxl new/hero.pxl
 
 ### Analyze Usage
 
-Find unused palettes and sprites:
+Count tokens, token pairs and sprite sizes across a project:
 
 ```bash
-pxl analyze src/
+pxl analyze --dir src/ --recursive
 ```
 
-Output:
-```
-Unused palettes:
-  - old_palette (src/palettes.pxl:15)
-
-Unused sprites:
-  - hero_v1 (src/hero.pxl:30)
-  - test_sprite (src/test.pxl:5)
-
-Statistics:
-  - 12 palettes defined
-  - 48 sprites defined
-  - 8 animations defined
-```
+Add `--format json` for output that tools can read. See [analyze](../cli/analyze.md) for what
+each figure means.
 
 ## Import/Export Workflows
 
